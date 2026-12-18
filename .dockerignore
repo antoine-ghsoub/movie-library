@@ -22,11 +22,14 @@ data
 .npmrc
 **/.npmrc
 
-# Container definitions: not needed inside the build, and leaving them out means editing them
-# does not invalidate the cached `COPY . .` layer.
+# Not needed inside the build, and leaving them out means editing them does not invalidate the
+# cached `COPY . .` layer: the container definitions, and the one-off seed builder (it writes
+# apps/api/seed/movies.json on a developer machine; the image only copies that output). If
+# tools/ ever becomes a workspace package, remove it from this list.
 Dockerfile
 .dockerignore
 compose.yaml
+tools
 
 # Local planning notes (never committed).
 PLAN.md
