@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
 import {
   Body,
   Controller,
@@ -6,7 +5,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   Patch,
   Query,
@@ -23,18 +21,37 @@ import {
   AdminUserQueryDto,
   UpdateUserDto,
 } from './dto/admin-user.dto.js';
+import type { UserOverview } from './users.repository.js';
+import { UsersService } from './users.service.js';
+
+/** Explicit field list: whatever the repository returns, nothing else reaches the client. */
+function toAdminUserDto(user: UserOverview): AdminUserDto {
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    role: user.role,
+    isDemo: user.isDemo,
+    disabledAt: user.disabledAt?.toISOString() ?? null,
+    createdAt: user.createdAt.toISOString(),
+    lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
+  };
+}
 
 /** User management for admins. */
 @ApiTags('admin')
 @Controller('admin/users')
 export class UsersController {
+  constructor(private readonly users: UsersService) {}
+
   @Get()
   @Roles('admin')
   @ApiOperation({ summary: 'List users, newest first' })
   @ApiOkResponse({ type: AdminUserPage })
   @ApiProblems(400)
   listUsers(@Query() query: AdminUserQueryDto): AdminUserPage {
-    throw new NotImplementedException();
+    const page = this.users.list(query);
+    return { ...page, items: page.items.map(toAdminUserDto) };
   }
 
   @Patch(':id')
@@ -51,7 +68,7 @@ export class UsersController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): AdminUserDto {
-    throw new NotImplementedException();
+    return toAdminUserDto(this.users.update(user, id, body, requestId));
   }
 
   @Delete(':id/sessions')
@@ -65,6 +82,6 @@ export class UsersController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): void {
-    throw new NotImplementedException();
+    this.users.revokeSessions(user, id, requestId);
   }
 }

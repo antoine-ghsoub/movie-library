@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
 import { UsersController } from './users.controller.js';
+import { UsersRepository } from './users.repository.js';
+import { UsersService } from './users.service.js';
 
 @Module({
   controllers: [UsersController],
+  providers: [UsersRepository, UsersService],
+  // The auth module reads and creates users through the same repository.
+  exports: [UsersRepository],
 })
 export class UsersModule {}
