@@ -14,10 +14,11 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm --recursive run typecheck",
-    "test": "pnpm --recursive run test",
+    "test": "pnpm --recursive run test && pnpm run test:tools",
     "gen:api": "pnpm --filter @movielib/api run openapi && pnpm --filter @movielib/api-client run gen",
     "check:api": "pnpm run gen:api && git diff --exit-code -- packages/api-client/openapi.json packages/api-client/src/schema.d.ts",
-    "verify": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run check:api"
+    "verify": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run check:api",
+    "test:tools": "node --test \"tools/build-seed/*.test.mjs\""
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
