@@ -17,8 +17,18 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { GENRE_SLUGS, MIN_MOVIE_YEAR, type GenreSlug } from '../../../common/domain.js';
-import { ExclusiveWith, IsReleaseYear, Trim } from '../../../common/validation/decorators.js';
+import {
+  GENRE_SLUGS,
+  MIN_MOVIE_YEAR,
+  POSTER_HOSTS,
+  type GenreSlug,
+} from '../../../common/domain.js';
+import {
+  ExclusiveWith,
+  IsPosterUrl,
+  IsReleaseYear,
+  Trim,
+} from '../../../common/validation/decorators.js';
 
 /**
  * A director or cast member in the movie form: either an existing person (`{ id }`) or a name
@@ -88,12 +98,15 @@ export class CreateMovieDto {
   @ApiPropertyOptional({
     type: String,
     nullable: true,
-    description: 'https URL of the poster image.',
+    description:
+      `https URL of the poster image, on one of these hosts: ${POSTER_HOSTS.join(', ')} ` +
+      '(Wikimedia, where the catalog posters come from). No user name, password or port.',
     maxLength: 2048,
     example: 'https://upload.wikimedia.org/wikipedia/en/d/df/Arrival%2C_Movie_Poster.jpg',
   })
   @IsOptional()
   @IsUrl({ protocols: ['https'], require_protocol: true })
+  @IsPosterUrl()
   @MaxLength(2048)
   posterUrl?: string | null;
 

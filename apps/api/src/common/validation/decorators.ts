@@ -1,7 +1,7 @@
 // Small DTO decorators shared by the feature modules.
 import { Transform } from 'class-transformer';
 import { ValidateBy, type ValidationArguments, type ValidationOptions } from 'class-validator';
-import { maxMovieYear, MIN_MOVIE_YEAR } from '../domain.js';
+import { isAllowedPosterUrl, maxMovieYear, MIN_MOVIE_YEAR, POSTER_HOSTS } from '../domain.js';
 
 /** Trims surrounding whitespace from a string property (other types pass through). */
 export function Trim(): PropertyDecorator {
@@ -42,6 +42,22 @@ export function IsReleaseYear(options?: ValidationOptions): PropertyDecorator {
           (value as number) <= maxMovieYear(),
         defaultMessage: (args?: ValidationArguments) =>
           `${args?.property ?? 'year'} must be an integer from ${MIN_MOVIE_YEAR} to ${maxMovieYear()}`,
+      },
+    },
+    options,
+  );
+}
+
+/** A poster URL: https, on one of POSTER_HOSTS, without a user name, password or port. */
+export function IsPosterUrl(options?: ValidationOptions): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'isPosterUrl',
+      validator: {
+        validate: (value: unknown) => typeof value === 'string' && isAllowedPosterUrl(value),
+        defaultMessage: (args?: ValidationArguments) =>
+          `${args?.property ?? 'posterUrl'} must be an https URL on one of these hosts: ` +
+          `${POSTER_HOSTS.join(', ')} (without a user name, password or port)`,
       },
     },
     options,

@@ -1,5 +1,6 @@
 import type { RequestHandler } from 'express';
 import helmet from 'helmet';
+import { POSTER_HOSTS } from '../common/domain.js';
 import type { AppConfig } from '../config/app-config.js';
 
 /**
@@ -16,8 +17,8 @@ const CSP_DIRECTIVES: Record<string, string[]> = {
   'script-src': ["'self'"],
   // React `style` attributes and Radix UI's popover positioning write inline styles.
   'style-src': ["'self'", "'unsafe-inline'"],
-  // Posters are hotlinked from Wikimedia, and editors may enter any https:// poster URL.
-  'img-src': ["'self'", 'data:', 'https:'],
+  // Posters are hotlinked from Wikimedia: the same hosts a poster URL is validated against.
+  'img-src': ["'self'", 'data:', ...POSTER_HOSTS.map((host) => `https://${host}`)],
   'font-src': ["'self'"],
   'connect-src': ["'self'"],
   'object-src': ["'none'"],

@@ -17,6 +17,35 @@ export const POSTER_LICENSES = ['free', 'non-free'] as const;
 export type PosterLicense = (typeof POSTER_LICENSES)[number];
 
 /**
+ * The only hosts a poster URL may point at: the Wikimedia hosts that every seed poster comes from.
+ * Browsers load posters straight from there, so another host (entered with the public editor
+ * account) could log every visitor who opens a page. The CSP's img-src allows exactly these.
+ */
+export const POSTER_HOSTS = ['upload.wikimedia.org', 'thumb.wikimedia.org'] as const;
+
+/**
+ * True for an https URL on one of POSTER_HOSTS, without a user name, password or port. The text
+ * must also start with exactly `https://<host>/`, so that forms the URL parser would repair
+ * (an explicit `:443`, upper case, backslashes, `https:host`) are refused rather than normalised.
+ */
+export function isAllowedPosterUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === 'https:' &&
+    url.username === '' &&
+    url.password === '' &&
+    url.port === '' &&
+    (POSTER_HOSTS as readonly string[]).includes(url.hostname) &&
+    value.startsWith(`https://${url.hostname}/`)
+  );
+}
+
+/**
  * The fixed genre list (reference data). The migration `0002_genres` inserts exactly these rows,
  * with ids 1 to 18 in this order; the seed maps its source genres onto these slugs.
  */

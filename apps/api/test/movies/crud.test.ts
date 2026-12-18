@@ -302,11 +302,11 @@ describe('movie CRUD', () => {
 
       await editor
         .patch(`/api/v1/movies/${movie.id}`)
-        .send({ posterUrl: 'https://example.org/new-poster.jpg' })
+        .send({ posterUrl: 'https://upload.wikimedia.org/wikipedia/en/new-poster.jpg' })
         .expect(200);
 
       expect(storedMovie(movie.id)).toMatchObject({
-        posterUrl: 'https://example.org/new-poster.jpg',
+        posterUrl: 'https://upload.wikimedia.org/wikipedia/en/new-poster.jpg',
         posterLicense: null,
         posterWidth: null,
         posterHeight: null,

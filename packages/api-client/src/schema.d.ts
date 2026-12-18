@@ -853,7 +853,7 @@ export interface components {
             /** @example A linguist works with the military. */
             overview: string;
             /**
-             * @description https URL of the poster image.
+             * @description https URL of the poster image, on one of these hosts: upload.wikimedia.org, thumb.wikimedia.org (Wikimedia, where the catalog posters come from). No user name, password or port.
              * @example https://upload.wikimedia.org/wikipedia/en/d/df/Arrival%2C_Movie_Poster.jpg
              */
             posterUrl?: string | null;
@@ -1545,7 +1545,7 @@ export interface components {
             /** @example A linguist works with the military. */
             overview?: string;
             /**
-             * @description https URL of the poster image.
+             * @description https URL of the poster image, on one of these hosts: upload.wikimedia.org, thumb.wikimedia.org (Wikimedia, where the catalog posters come from). No user name, password or port.
              * @example https://upload.wikimedia.org/wikipedia/en/d/df/Arrival%2C_Movie_Poster.jpg
              */
             posterUrl?: string | null;

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { maxMovieYear } from '../../../common/domain.js';
 import { ProblemException } from '../../../common/http/problem.exception.js';
 import { createValidationPipe } from '../../../common/http/validation.js';
+import { loadBundledSnapshot } from '../../../seed/seed-snapshot.js';
 import { MovieListQueryDto } from './movie-filters.dto.js';
 import { CreateMovieDto, UpdateMovieDto } from './movie-input.dto.js';
 
@@ -146,6 +147,58 @@ describe('CreateMovieDto', () => {
 
       expect(paths).toEqual(['directors.0.id', 'directors.1.name', 'directors.2.extra']);
     });
+  });
+});
+
+describe('posterUrl', () => {
+  const HOSTS_MESSAGE =
+    'posterUrl must be an https URL on one of these hosts: upload.wikimedia.org, ' +
+    'thumb.wikimedia.org (without a user name, password or port)';
+
+  /** The messages of the posterUrl errors, or [] when the value passes. */
+  async function posterMessages(posterUrl: unknown): Promise<string[]> {
+    try {
+      await validate(UpdateMovieDto, { posterUrl });
+      return [];
+    } catch (error) {
+      if (error instanceof ProblemException) {
+        return (error.errors ?? [])
+          .filter((fieldError) => fieldError.path === 'posterUrl')
+          .map((fieldError) => fieldError.message);
+      }
+      throw error;
+    }
+  }
+
+  it('accepts every poster URL of the seed snapshot', async () => {
+    const urls = loadBundledSnapshot().movies.flatMap((movie) =>
+      movie.poster ? [movie.poster.url] : [],
+    );
+    expect(urls.length).toBeGreaterThan(400);
+
+    const refused: string[] = [];
+    for (const url of urls) {
+      if ((await posterMessages(url)).length > 0) {
+        refused.push(url);
+      }
+    }
+    expect(refused).toEqual([]);
+  });
+
+  it.each([
+    ['another host', 'https://images.example.com/poster.jpg'],
+    ['plain http', 'http://upload.wikimedia.org/wikipedia/en/a/a1/Poster.jpg'],
+    ['the host as a user name', 'https://upload.wikimedia.org@evil.example/x.png'],
+    ['a user name and password', 'https://user:secret@upload.wikimedia.org/x.png'],
+    ['a port', 'https://upload.wikimedia.org:8443/x.png'],
+    ['the default port written out', 'https://upload.wikimedia.org:443/x.png'],
+    ['a look-alike subdomain', 'https://upload.wikimedia.org.evil.example/x.png'],
+    ['a look-alike host', 'https://upload-wikimedia.org/x.png'],
+    ['another Wikimedia host', 'https://commons.wikimedia.org/x.png'],
+    ['backslashes the URL parser would repair', 'https:\\\\upload.wikimedia.org\\x.png'],
+    ['an upper-case host', 'https://UPLOAD.WIKIMEDIA.ORG/x.png'],
+  ])('rejects %s, naming the allowed hosts', async (_label, posterUrl) => {
+    expect(await posterMessages(posterUrl)).toContain(HOSTS_MESSAGE);
   });
 });
 
