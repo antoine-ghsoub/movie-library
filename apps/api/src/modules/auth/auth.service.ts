@@ -21,6 +21,8 @@ import { UsersRepository, type UserRecord } from '../users/users.repository.js';
  * demo server on a small disk should not grow without bound.
  */
 export const MAX_USERS = 1000;
+/** Demo accounts live here (`member@demo.local`, …); nobody can register an address in it. */
+export const RESERVED_EMAIL_DOMAIN = '@demo.local';
 
 /** The same detail for an unknown e-mail, a wrong password and a disabled account. */
 export const INVALID_CREDENTIALS = 'Wrong e-mail address or password.';
@@ -83,6 +85,14 @@ export class AuthService implements OnApplicationBootstrap {
   async register(input: RegisterInput, previousToken: string | null): Promise<SignedIn> {
     if (!this.config.registrationEnabled) {
       throw new ForbiddenException('Registration is closed on this server.');
+    }
+    // The seeder owns this domain: an account registered there first would block a demo account.
+    if (input.email.endsWith(RESERVED_EMAIL_DOMAIN)) {
+      throw new ProblemException({
+        status: HttpStatus.BAD_REQUEST,
+        detail: 'This e-mail address is reserved for the demo accounts.',
+        errors: [{ path: 'email', message: 'email uses a reserved domain' }],
+      });
     }
     // Before the transaction: hashing is async, and a transaction callback must be synchronous.
     const passwordHash = await this.passwords.hash(input.password);

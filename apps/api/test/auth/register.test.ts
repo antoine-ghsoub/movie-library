@@ -116,6 +116,20 @@ describe('POST /auth/register', () => {
     expect(response.headers['set-cookie']).toBeUndefined();
   });
 
+  it('refuses an address in the domain reserved for the demo accounts, in any case', async () => {
+    const response = await anonymous(t)
+      .post(REGISTER)
+      .send(newAccount({ email: 'Admin@Demo.Local' }))
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      status: 400,
+      detail: 'This e-mail address is reserved for the demo accounts.',
+      errors: [{ path: 'email', message: 'email uses a reserved domain' }],
+    });
+    expect(response.headers['set-cookie']).toBeUndefined();
+  });
+
   it.each([
     ['an invalid e-mail address', { email: 'not-an-email' }, 'email'],
     ['a password shorter than 10 characters', { password: 'short' }, 'password'],
