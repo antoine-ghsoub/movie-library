@@ -31,6 +31,12 @@ function acceptRegistration() {
   return sent;
 }
 
+/** Answers every sign-up with `respond()`, e.g. a problem. */
+function failRegistration(respond: () => Response) {
+  // The endpoint's success status is 201, which the typed mock asks for even here.
+  server.use(mockApi.post('/api/v1/auth/register', respond, { status: 201 }));
+}
+
 async function openRegister() {
   const view = renderApp({ route: '/register?next=%2Fabout' });
   await screen.findByRole('heading', { level: 1, name: 'Create an account' });
@@ -159,13 +165,11 @@ describe('RegisterPage', () => {
   });
 
   it('puts "already registered" on the e-mail field', async () => {
-    server.use(
-      mockApi.post('/api/v1/auth/register', () =>
-        problem(409, {
-          detail: 'An account with this e-mail address already exists.',
-          errors: [{ path: 'email', message: 'email is already registered' }],
-        }),
-      ),
+    failRegistration(() =>
+      problem(409, {
+        detail: 'An account with this e-mail address already exists.',
+        errors: [{ path: 'email', message: 'email is already registered' }],
+      }),
     );
     const { userEvent, router } = await openRegister();
 
@@ -184,7 +188,7 @@ describe('RegisterPage', () => {
     ['closed', 'Registration is closed on this server.'],
     ['full', 'This server has reached its account limit, so registration is closed.'],
   ])('replaces the form with a full message when sign-up is %s', async (_case, detail) => {
-    server.use(mockApi.post('/api/v1/auth/register', () => problem(403, { detail })));
+    failRegistration(() => problem(403, { detail }));
     const { userEvent } = await openRegister();
 
     await fill(userEvent, VALID);
@@ -205,7 +209,7 @@ describe('RegisterPage', () => {
   });
 
   it('shows how long to wait after too many sign-ups', async () => {
-    server.use(mockApi.post('/api/v1/auth/register', () => problem(429, { retryAfter: 1800 })));
+    failRegistration(() => problem(429, { retryAfter: 1800 }));
     const { userEvent } = await openRegister();
 
     await fill(userEvent, VALID);
