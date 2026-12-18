@@ -35,6 +35,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:api
+      - run: pnpm test:tools
 
   test-api:
     name: API tests

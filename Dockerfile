@@ -52,6 +52,10 @@ RUN pnpm install --frozen-lockfile --offline
 RUN pnpm --filter @movielib/web run build \
  && pnpm --filter @movielib/api run build
 
+# Brotli and gzip copies of the SPA's text assets, made once here so the server never compresses
+# on a request (it has one CPU core); it picks the .br or .gz file by Accept-Encoding.
+RUN node scripts/precompress-web.mjs apps/web/dist
+
 # A self-contained copy of the API package with production dependencies only. pnpm 10's deploy
 # derives a lockfile for the API from the workspace lockfile and installs exactly that, so it
 # works --offline. It only runs with inject-workspace-packages=true (workspace dependencies
