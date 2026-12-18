@@ -1,22 +1,24 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
-import { Controller, Get, NotImplementedException, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Public } from '../../common/auth/access.decorators.js';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { ApiProblems } from '../../common/http/api-problems.decorator.js';
 import { ParseIdPipe } from '../../common/http/parse-id.pipe.js';
 import { PersonDetailDto, PersonListDto, PersonQueryDto } from './dto/person.dto.js';
+import { PeopleService } from './people.service.js';
 
 @ApiTags('catalog')
 @Controller('people')
 export class PeopleController {
+  constructor(private readonly people: PeopleService) {}
+
   @Get()
   @Public()
   @ApiOperation({ summary: 'Find people by name prefix (people picker)' })
   @ApiOkResponse({ type: PersonListDto })
   @ApiProblems(400)
   searchPeople(@Query() query: PersonQueryDto): PersonListDto {
-    throw new NotImplementedException();
+    return this.people.search(query);
   }
 
   @Get(':id')
@@ -28,6 +30,6 @@ export class PeopleController {
     @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: AuthUser | null,
   ): PersonDetailDto {
-    throw new NotImplementedException();
+    return this.people.detail(id, user);
   }
 }
