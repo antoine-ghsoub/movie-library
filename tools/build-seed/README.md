@@ -146,7 +146,10 @@ director cap and the English-language cap:
   and nothing personal.
 - Requests are strictly sequential. The builder waits at least 2 s between Wikidata calls and at
   least 4 s between Wikipedia calls; faster Wikipedia calls were rejected with "You are making
-  too many requests". API calls send `maxlag=5`.
+  too many requests". After a slow request it also waits at least as long as that request took,
+  so a 20 s SPARQL query is followed by a 20 s pause. Back-to-back detail queries with only 2 s
+  gaps used up the query service's per-minute processing budget and got HTTP 429 with
+  `Retry-After: 120`. API calls send `maxlag=5`.
 - A failed request is retried up to 5 attempts in total, waiting 5, 15, 30 and then 60 s, or
   longer when the server sends `Retry-After`. Retries happen on HTTP 429, on 5xx, on network
   errors, on `maxlag`, and on a 200 response whose body is not valid JSON. The SPARQL service

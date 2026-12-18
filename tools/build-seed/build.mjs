@@ -31,8 +31,12 @@ import { validateMovie, validateSnapshot } from './validate.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULT_OUTPUT = resolve(HERE, '../../apps/api/seed/movies.json');
 const CACHE_DIR = join(HERE, '.cache');
-/** How many of the most-linked films get detailed lookups; leaves room for the diversity quotas. */
-const SHORTLIST_SIZE = 1500;
+/**
+ * How many of the most-linked films get detailed lookups. The whole pool (about 4,500 films) is
+ * needed: the top 1,500 held only about 105 films without English and 5 documentaries, too few
+ * for the English-language cap and the per-genre floor.
+ */
+const SHORTLIST_SIZE = 5_000;
 const SOURCES = ['Wikidata (CC0)', 'English Wikipedia (CC BY-SA 4.0)'];
 
 const log = (message) => console.error(message);
@@ -81,7 +85,7 @@ async function build(outputFile) {
   log('1/5 candidate pool (Wikidata SPARQL)');
   const pool = parsePool(await fetchPool(client), ANIMATED_CLASSES);
   const shortlist = pool.slice(0, SHORTLIST_SIZE);
-  log(`  ${pool.length} films with 30+ sitelinks; shortlisting the top ${shortlist.length}`);
+  log(`  ${pool.length} films with 30+ sitelinks; looking up the top ${shortlist.length}`);
 
   log('2/5 film details (Wikidata SPARQL)');
   const details = groupDetailRows(await fetchDetails(client, shortlist.map((film) => film.id), log));

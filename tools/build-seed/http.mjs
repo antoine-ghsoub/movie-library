@@ -2,7 +2,7 @@
 //
 // Rules enforced here (see README "Network etiquette"):
 // - one descriptive User-Agent, nothing personal in any request;
-// - strictly sequential requests with a minimum gap per host;
+// - strictly sequential requests with a minimum gap per host (longer after a slow request);
 // - up to MAX_ATTEMPTS attempts with growing backoff, honouring Retry-After;
 // - a 200 response is only accepted once its body parses as JSON;
 // - every raw response body is cached (gzipped) so reruns are offline and resumable.
@@ -19,9 +19,10 @@ export const USER_AGENT = 'movie-library-seed-builder/1.0 (demo project; one-off
 const MIN_GAP_MS = {
   'query.wikidata.org': 2_000,
   'www.wikidata.org': 2_000,
-  'en.wikipedia.org': 4_000,
+  // Under 4 s drew "You are making too many requests"; 4 s still drew HTTP 429 on about 1 call in 10.
+  'en.wikipedia.org': 6_000,
 };
-const DEFAULT_GAP_MS = 4_000;
+const DEFAULT_GAP_MS = 6_000;
 const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = [5_000, 15_000, 30_000, 60_000]; // wait before attempts 2, 3, 4, 5
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -34,23 +35,31 @@ class PermanentError extends Error {}
  */
 export function createClient({ cacheDir, log = (message) => console.error(message) }) {
   mkdirSync(cacheDir, { recursive: true });
-  const lastRequestEndedAt = new Map(); // host -> epoch ms
+  const lastRequest = new Map(); // host -> { endedAt, durationMs }
   const stats = { cached: 0, fetched: 0, retried: 0 };
 
+  /**
+   * Waits the host's minimum gap, and at least as long as the previous request took, so a
+   * slow SPARQL query is followed by an equally long pause. That keeps us under the query
+   * service's per-minute processing budget, which otherwise answers HTTP 429.
+   */
   async function waitForTurn(host) {
-    const gap = MIN_GAP_MS[host] ?? DEFAULT_GAP_MS;
-    const elapsed = Date.now() - (lastRequestEndedAt.get(host) ?? 0);
+    const previous = lastRequest.get(host);
+    if (!previous) return;
+    const gap = Math.max(MIN_GAP_MS[host] ?? DEFAULT_GAP_MS, previous.durationMs);
+    const elapsed = Date.now() - previous.endedAt;
     if (elapsed < gap) await sleep(gap - elapsed);
   }
 
   async function sendOnce(url, init) {
     const { host } = new URL(url);
     await waitForTurn(host);
+    const startedAt = Date.now();
     try {
       const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       return { response, text: await response.text() };
     } finally {
-      lastRequestEndedAt.set(host, Date.now());
+      lastRequest.set(host, { endedAt: Date.now(), durationMs: Date.now() - startedAt });
     }
   }
 
