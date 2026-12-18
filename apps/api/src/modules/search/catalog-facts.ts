@@ -40,4 +40,9 @@ export class CatalogFacts {
       yearRange: this.cached.yearRange,
     };
   }
+
+  /** Makes the next `get` read the facts from the database again. */
+  invalidate(): void {
+    this.cached = null;
+  }
 }

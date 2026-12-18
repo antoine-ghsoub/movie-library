@@ -43,6 +43,11 @@ export class LruCache<V> {
       this.entries.delete(leastRecent);
     }
   }
+
+  /** Removes every entry. */
+  clear(): void {
+    this.entries.clear();
+  }
 }
 
 /**

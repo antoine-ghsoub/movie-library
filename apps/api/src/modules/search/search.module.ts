@@ -41,6 +41,7 @@ function createAiClient(config: AppConfig, catalog: CatalogFacts, clock: Clock):
       useFactory: createAiClient,
     },
   ],
-  exports: [AiMetrics],
+  // SearchService for the admin module, which clears its caches after a demo reset.
+  exports: [AiMetrics, SearchService],
 })
 export class SearchModule {}

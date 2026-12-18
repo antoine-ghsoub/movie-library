@@ -169,6 +169,17 @@ export class SearchService implements OnModuleDestroy {
     this.queue.close();
   }
 
+  /**
+   * Forgets the cached answers and catalog facts. Call it once the catalog has been replaced (the
+   * demo reset re-creates every person under a new id): a cached `person` filter would point at
+   * a row that no longer exists for up to 24 hours. A call in flight is not affected: it looks
+   * people up only once the AI has answered, so after the replacement.
+   */
+  forgetCatalogAnswers(): void {
+    this.cache.clear();
+    this.catalog.invalidate();
+  }
+
   private answer(
     query: string,
     context: CatalogContext,

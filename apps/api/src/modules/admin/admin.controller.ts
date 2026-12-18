@@ -5,6 +5,7 @@ import { CurrentUser, Roles } from '../../common/auth/access.decorators.js';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { RequestId } from '../../common/http/request-id.js';
 import { SeedService } from '../../seed/seed.service.js';
+import { SearchService } from '../search/search.service.js';
 import { AdminService, exportFileName } from './admin.service.js';
 import { AdminExportDto, AdminRuntimeDto, AdminStatsDto } from './dto/admin.dto.js';
 import { RuntimeService } from './runtime.service.js';
@@ -17,6 +18,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly runtime: RuntimeService,
     private readonly seed: SeedService,
+    private readonly search: SearchService,
   ) {}
 
   @Get('stats')
@@ -66,5 +68,7 @@ export class AdminController {
     @RequestId() requestId: string,
   ): Promise<void> {
     await this.seed.resetDemoData(user, requestId);
+    // After the commit: the people now have new ids, so cached AI answers are stale.
+    this.search.forgetCatalogAnswers();
   }
 }
