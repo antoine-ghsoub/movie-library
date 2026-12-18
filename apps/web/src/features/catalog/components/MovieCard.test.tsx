@@ -16,12 +16,28 @@ const movie: MovieCardData = {
 };
 
 describe('MovieCard', () => {
-  it('links poster and title to the film, named by the title alone', () => {
+  it('links the title to the film, so the link is named by its visible text alone', () => {
     renderWithProviders(<MovieCard movie={movie} />);
 
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(1);
     const link = screen.getByRole('link', { name: 'Blade Runner' });
     expect(link).toHaveAttribute('href', '/movies/42');
-    expect(within(link).getByRole('img', { name: 'Poster for Blade Runner' })).toBeInTheDocument();
+    expect(link).toHaveTextContent(/^Blade Runner$/);
+    expect(link).not.toHaveAttribute('aria-labelledby');
+    // The poster, year and rating are readable text on the card, not part of the link's name.
+    const card = screen.getByRole('article');
+    expect(within(card).getByRole('img', { name: 'Poster for Blade Runner' })).toBeInTheDocument();
+    expect(link).not.toContainElement(screen.getByText('1982'));
+  });
+
+  it('passes axe with a generated poster, whose title and year are visible text', async () => {
+    renderWithProviders(<MovieCard movie={{ ...movie, posterUrl: null }} />);
+
+    expect(screen.getByRole('link', { name: 'Blade Runner' })).not.toContainElement(
+      screen.getByRole('img', { name: 'Poster for Blade Runner' }),
+    );
+    await expectNoAxeViolations();
   });
 
   it('shows the year, the first two genres and the rating', () => {

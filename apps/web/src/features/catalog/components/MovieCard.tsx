@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useViewTransitionState } from 'react-router';
 import { PosterImage } from '@/components/media/PosterImage';
 import { RatingStars } from '@/components/media/RatingStars';
@@ -50,8 +50,10 @@ export function posterTransitionName(movieId: number): string {
 const CARD_GENRES = 2;
 
 /**
- * One film in a grid: poster and title link to the detail page; year, genres and rating below.
- * The link is named by the title alone (the poster's alt text would repeat it).
+ * One film in a grid: poster, title, year, genres and rating; the whole card opens the detail
+ * page. Only the title is the link, so the link's name is the title and nothing else (WCAG 2.5.3
+ * Label in Name); its ::after covers the card, so a click anywhere on the card follows it and the
+ * focus ring goes around the whole card. Actions sit above that layer and stay clickable.
  */
 export function MovieCard({
   movie,
@@ -59,7 +61,6 @@ export function MovieCard({
   actions,
   viewTransition = false,
 }: MovieCardProps) {
-  const titleId = useId();
   const to = `/movies/${movie.id}`;
   // Only the card being opened carries the name: names must be unique on the page, and every
   // named element is captured during a transition.
@@ -67,13 +68,8 @@ export function MovieCard({
   const genres = movie.genres.slice(0, CARD_GENRES).join(', ');
 
   return (
-    <article className="group grid content-start gap-2">
-      <Link
-        to={to}
-        viewTransition={viewTransition}
-        aria-labelledby={titleId}
-        className="grid gap-2.5 rounded-md"
-      >
+    <article className="group relative grid content-start gap-2">
+      <div className="grid gap-2.5">
         <PosterImage
           title={movie.title}
           year={movie.year}
@@ -83,19 +79,20 @@ export function MovieCard({
             isTransitioning ? { viewTransitionName: posterTransitionName(movie.id) } : undefined
           }
         />
-        <span
-          id={titleId}
-          className="line-clamp-2 leading-snug font-medium motion-colors group-hover:text-primary"
+        <Link
+          to={to}
+          viewTransition={viewTransition}
+          className="line-clamp-2 leading-snug font-medium motion-colors group-hover:text-primary focus-visible:outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
         >
           {movie.title}
-        </span>
-      </Link>
+        </Link>
+      </div>
       <p className="-mt-1 text-sm text-muted-foreground">
         <span className="tnum">{movie.year}</span>
         {genres && <span> · {genres}</span>}
       </p>
       <RatingStars value={movie.ratingAvg} count={movie.ratingCount} />
-      {actions}
+      {actions && <div className="relative z-10">{actions}</div>}
     </article>
   );
 }
