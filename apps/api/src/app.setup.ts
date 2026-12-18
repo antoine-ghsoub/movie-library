@@ -1,12 +1,19 @@
+import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import type { Express } from 'express';
+import type { Logger } from 'pino';
 import { SESSION_SECURITY } from './common/auth/access.decorators.js';
 import { ProblemDetailsFilter } from './common/http/problem-details.filter.js';
 import { requestIdMiddleware } from './common/http/request-id.js';
 import { createValidationPipe } from './common/http/validation.js';
 import { APP_CONFIG, type AppConfig } from './config/app-config.js';
+import { createBodyParsers } from './platform/body-parsers.js';
+import { applyServerTimeouts } from './platform/http-server.js';
+import { createHttpLogger, ROOT_LOGGER } from './platform/logging.js';
+import { createSecurityHeaders } from './platform/security-headers.js';
+import { createStaticSite, findSpaRoot } from './platform/static-site.js';
 
 export const API_PREFIX = 'api/v1';
 
@@ -16,6 +23,8 @@ const UNPREFIXED_ROUTES = ['health', 'ready'];
 /**
  * Application-wide HTTP setup. main.ts, the OpenAPI script and the integration tests all
  * call this, so tests exercise exactly the configuration that runs in production.
+ *
+ * Express runs the middleware below in the order it is registered, before Nest's routes.
  */
 export function configureApp(app: INestApplication): void {
   const config = app.get<AppConfig>(APP_CONFIG);
@@ -24,14 +33,25 @@ export function configureApp(app: INestApplication): void {
   // host for the CSRF origin check). `1` trusts exactly one hop, so clients cannot spoof it.
   const express = app.getHttpAdapter().getInstance() as Express;
   express.set('trust proxy', config.trustProxy ? 1 : false);
+  express.disable('x-powered-by');
+  applyServerTimeouts(app.getHttpServer() as Server);
 
   // First, so that every log line and error response can carry the request ID.
   app.use(requestIdMiddleware);
+  app.use(createSecurityHeaders(config));
+  const spaRoot = findSpaRoot(config.webDist);
+  if (spaRoot !== null) {
+    app.use(createStaticSite(spaRoot));
+  }
+  // After the static site, so that requests for the SPA's files are not logged.
+  app.use(createHttpLogger(app.get<Logger>(ROOT_LOGGER)));
   app.use(cookieParser());
+  app.use(...createBodyParsers());
 
   app.setGlobalPrefix(API_PREFIX, { exclude: UNPREFIXED_ROUTES });
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter());
+  setupSwaggerUi(app, createOpenApiDocument(app));
 }
 
 /** Builds the OpenAPI document from the controllers and DTOs registered in the app. */

@@ -21,12 +21,14 @@ import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WatchlistModule } from './modules/watchlist/watchlist.module.js';
+import { PlatformModule } from './platform/platform.module.js';
 import { SeedModule } from './seed/seed.module.js';
 
 @Module({
   imports: [
-    // Infrastructure (global): configuration, database, shared services.
+    // Infrastructure (global): configuration, logging, database, shared services.
     ConfigModule,
+    PlatformModule,
     DbModule,
     CommonModule,
     SeedModule,

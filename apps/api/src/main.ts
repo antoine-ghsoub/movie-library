@@ -1,13 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import { configureApp, createOpenApiDocument, setupSwaggerUi } from './app.setup.js';
+import { configureApp } from './app.setup.js';
 import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
-  setupSwaggerUi(app, createOpenApiDocument(app));
 
   // Run onModuleDestroy / onApplicationShutdown hooks on SIGTERM and SIGINT (docker stop, Ctrl+C).
   app.enableShutdownHooks();
