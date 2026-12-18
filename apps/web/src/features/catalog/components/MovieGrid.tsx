@@ -63,7 +63,7 @@ const MovieGridItem = memo(function MovieGridItem({
 }: MovieGridItemProps) {
   return (
     <li
-      className="motion-reveal"
+      className="card-motion motion-reveal"
       // New pages rise in one card after another; each page restarts the count.
       style={{ '--reveal-index': index % CATALOG_PAGE_SIZE } as CSSProperties}
     >

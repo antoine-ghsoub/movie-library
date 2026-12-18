@@ -115,6 +115,19 @@
 }
 
 /*
+ * Motion tokens: every animation and transition in the app picks from these, so overlays,
+ * cards and feedback share one rhythm. Exits are faster than entrances and stay under 200 ms,
+ * so a closed panel leaves the accessibility tree quickly.
+ */
+:root {
+  --motion-duration-fast: 120ms; /* exits, hover colour, press feedback */
+  --motion-duration-base: 200ms; /* overlays and popovers opening */
+  --motion-duration-slow: 240ms; /* card entrance, poster fade, sheets */
+  --motion-ease-out: cubic-bezier(0.2, 0.7, 0.2, 1); /* things arriving */
+  --motion-ease-in: cubic-bezier(0.4, 0, 1, 1); /* things leaving */
+}
+
+/*
  * Motion utilities. Each one is a no-op unless the user allows motion, so they are safe to use
  * without a `motion-safe:` prefix.
  */
@@ -140,22 +153,25 @@
 /* Fade in once, e.g. a poster after it loads. */
 @utility motion-fade-in {
   @media (prefers-reduced-motion: no-preference) {
-    animation: fade-in 320ms ease-out both;
+    animation: fade-in var(--motion-duration-slow) var(--motion-ease-out) both;
   }
 }
 
-/* Staggered reveal for a batch of new items: set `--reveal-index` (0, 1, 2, ...) per item. */
+/*
+ * Staggered reveal for a batch of new items: set `--reveal-index` (0, 1, 2, ...) per item.
+ * The stagger is capped so the last item of a batch starts within 240 ms and nothing waits.
+ */
 @utility motion-reveal {
   @media (prefers-reduced-motion: no-preference) {
-    animation: rise-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-    animation-delay: calc(min(var(--reveal-index, 0), 12) * 35ms);
+    animation: rise-in var(--motion-duration-slow) var(--motion-ease-out) both;
+    animation-delay: calc(min(var(--reveal-index, 0), 8) * 30ms);
   }
 }
 
 /* Small confirmation bounce for toggles such as watchlist and rating. */
 @utility motion-pop {
   @media (prefers-reduced-motion: no-preference) {
-    animation: pop 260ms ease-out;
+    animation: pop var(--motion-duration-slow) var(--motion-ease-out);
   }
 }
 
@@ -163,7 +179,84 @@
 @utility motion-colors {
   @media (prefers-reduced-motion: no-preference) {
     transition-property: color, background-color, border-color, opacity, box-shadow;
-    transition-duration: 160ms;
-    transition-timing-function: ease-out;
+    transition-duration: var(--motion-duration-slow);
+    transition-timing-function: var(--motion-ease-out);
+  }
+}
+
+/*
+ * Hover and keyboard focus for a film card in a grid (put it on the grid item): the poster
+ * lifts a little, the image scales inside its clipped frame and an amber ring fades in. Only
+ * transform and opacity change, so nothing around the card moves. Styled from the grid so the
+ * card component itself stays free to change.
+ */
+@utility card-motion {
+  & [data-slot='poster'] {
+    transition: transform var(--motion-duration-slow) var(--motion-ease-out);
+  }
+
+  & [data-slot='poster'] > * {
+    transition-property: opacity, transform;
+    transition-duration: var(--motion-duration-slow);
+    transition-timing-function: var(--motion-ease-out);
+  }
+
+  /* The ring is a separate layer so only its opacity animates. */
+  & [data-slot='poster']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 2px var(--color-primary);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+  }
+
+  &:has(a:focus-visible) [data-slot='poster']::after {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    &:hover [data-slot='poster']::after {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:has(a:focus-visible) [data-slot='poster'] {
+      transform: translateY(-0.25rem);
+    }
+
+    &:has(a:focus-visible) [data-slot='poster'] > * {
+      transform: scale(1.04);
+    }
+
+    @media (hover: hover) {
+      &:hover [data-slot='poster'] {
+        transform: translateY(-0.25rem);
+      }
+
+      &:hover [data-slot='poster'] > * {
+        transform: scale(1.04);
+      }
+    }
+  }
+}
+
+/*
+ * Timing for Radix overlays animated with tw-animate-css (`animate-in` / `animate-out`): the
+ * same durations and easings for every dialog, sheet, menu, popover, select and tooltip.
+ */
+@utility overlay-motion {
+  /* Tooltips open as "delayed-open" or "instant-open". */
+  &:is([data-state='open'], [data-state='delayed-open'], [data-state='instant-open']) {
+    --tw-duration: var(--motion-duration-base);
+    --tw-ease: var(--motion-ease-out);
+  }
+
+  &[data-state='closed'] {
+    --tw-duration: var(--motion-duration-fast);
+    --tw-ease: var(--motion-ease-in);
   }
 }
