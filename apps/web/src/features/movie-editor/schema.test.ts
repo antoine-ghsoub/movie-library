@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { makeMovieDetail } from '@/test/fixtures';
 import {
   EMPTY_MOVIE_FORM,
+  isAllowedPosterUrl,
   maxMovieYear,
   movieFormSchema,
   movieToFields,
   movieToFormValues,
+  POSTER_HOSTS,
   toCreateInput,
   toUpdateInput,
   type MovieFormValues,
@@ -107,6 +109,42 @@ describe('movieFormSchema limits (the same as CreateMovieDto)', () => {
   it('says which years are allowed', () => {
     const result = movieFormSchema.safeParse({ ...valid, year: '1700' });
     expect(result.error?.issues[0]?.message).toBe(`Enter a year from 1888 to ${maxMovieYear()}.`);
+  });
+});
+
+describe('isAllowedPosterUrl (the same rule as the API’s @IsPosterUrl)', () => {
+  it.each([
+    'https://upload.wikimedia.org/wikipedia/en/d/df/Arrival%2C_Movie_Poster.jpg',
+    'https://thumb.wikimedia.org/a.jpg',
+    'https://upload.wikimedia.org/a.jpg?width=300',
+  ])('accepts %s', (url) => {
+    expect(isAllowedPosterUrl(url)).toBe(true);
+  });
+
+  it.each([
+    ['another host', 'https://example.org/a.jpg'],
+    ['a look-alike host', 'https://upload.wikimedia.org.example.com/a.jpg'],
+    ['a sub-domain of an allowed host', 'https://x.upload.wikimedia.org/a.jpg'],
+    ['the parent domain', 'https://wikimedia.org/a.jpg'],
+    ['http', 'http://upload.wikimedia.org/a.jpg'],
+    ['a port', 'https://upload.wikimedia.org:8443/a.jpg'],
+    ['an explicit default port', 'https://upload.wikimedia.org:443/a.jpg'],
+    ['a user name', 'https://someone@upload.wikimedia.org/a.jpg'],
+    ['a user name and password', 'https://someone:secret@upload.wikimedia.org/a.jpg'],
+    ['an upper-case host', 'https://UPLOAD.wikimedia.org/a.jpg'],
+    ['backslashes', 'https:\\\\upload.wikimedia.org\\a.jpg'],
+    ['no slashes after the scheme', 'https:upload.wikimedia.org/a.jpg'],
+    ['no path', 'https://upload.wikimedia.org'],
+    ['a space', 'https://upload.wikimedia.org/a b.jpg'],
+    ['no scheme', 'upload.wikimedia.org/a.jpg'],
+  ])('refuses %s', (_label, url) => {
+    expect(isAllowedPosterUrl(url)).toBe(false);
+  });
+
+  it('names both allowed hosts in the form’s message', () => {
+    const result = movieFormSchema.safeParse({ ...valid, posterUrl: 'https://example.org/a.jpg' });
+    const message = result.error?.issues[0]?.message;
+    for (const host of POSTER_HOSTS) expect(message).toContain(host);
   });
 });
 

@@ -1,12 +1,13 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { PosterImage } from '@/components/media/PosterImage';
-import { isHttpsUrl, type MovieFormValues } from '../schema';
+import { isAllowedPosterUrl, type MovieFormValues } from '../schema';
 import { useDebouncedValue } from '../use-debounced-value';
 
 /**
- * Live preview of the poster as the film will show in the catalog. Only a complete https
- * address is loaded, after typing pauses; anything else, or an image that fails to load, shows
- * the generated poster that the catalog would also fall back to.
+ * Live preview of the poster as the film will show in the catalog. Only an address the API
+ * would accept is loaded (other hosts are blocked by the Content-Security-Policy anyway), after
+ * typing pauses; anything else, or an image that fails to load, shows the generated poster that
+ * the catalog would also fall back to.
  */
 export function PosterPreview() {
   const { control } = useFormContext<MovieFormValues>();
@@ -19,7 +20,7 @@ export function PosterPreview() {
       <PosterImage
         title={title.trim() || 'Untitled film'}
         year={yearNumber}
-        src={isHttpsUrl(url) ? url : null}
+        src={isAllowedPosterUrl(url) ? url : null}
         priority
         className="max-w-48"
       />

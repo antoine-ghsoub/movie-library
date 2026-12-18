@@ -23,6 +23,7 @@ import {
   maxMovieYear,
   MOVIE_LIMITS,
   movieFormSchema,
+  POSTER_HOSTS,
   type MovieFields,
   type MovieFormValues,
 } from '../schema';
@@ -279,7 +280,12 @@ export function MovieForm({ defaultValues, onSubmit, submitLabel, cancelTo }: Mo
               name="posterUrl"
               label="Poster image address"
               optional
-              description="A link to the image starting with https://, such as a Wikimedia file."
+              description={
+                <>
+                  A link to the image starting with https://, such as a Wikimedia file.{' '}
+                  <span className="block">Accepted hosts: {POSTER_HOSTS.join(' and ')}.</span>
+                </>
+              }
               inputProps={{ type: 'url', inputMode: 'url', autoComplete: 'off' }}
             />
             <PosterPreview />

@@ -23,7 +23,7 @@ export const MOVIE_LIMITS = {
   runtimeMax: 1000,
   /** overview: `@Length(1, 5000)`. */
   overviewMax: 5000,
-  /** posterUrl: `@IsUrl({ protocols: ['https'] }) @MaxLength(2048)`. */
+  /** posterUrl: `@IsUrl({ protocols: ['https'] }) @IsPosterUrl() @MaxLength(2048)`. */
   posterUrlMax: 2048,
   /** language: `@Length(1, 40)`. */
   languageMax: 40,
@@ -57,18 +57,34 @@ export function sortGenres(slugs: readonly GenreSlug[]): GenreSlug[] {
 }
 
 /**
- * An https address the API's `@IsUrl({ protocols: ['https'], require_protocol: true })` will
- * accept: https scheme, a host with a dot (validator.js requires a top-level domain) and no
- * spaces. The server's check is stricter in rare cases; its answer then shows on the field.
+ * The only hosts a poster may come from: POSTER_HOSTS in apps/api/src/common/domain.ts. The
+ * server's Content-Security-Policy allows images from these hosts only, too.
  */
-export function isHttpsUrl(value: string): boolean {
+export const POSTER_HOSTS = ['upload.wikimedia.org', 'thumb.wikimedia.org'] as const;
+
+/**
+ * A poster address the API's `@IsPosterUrl()` will accept (isAllowedPosterUrl in
+ * apps/api/src/common/domain.ts): https on one of POSTER_HOSTS, without a user name, password
+ * or port, and written exactly as `https://<host>/…`, so forms the URL parser would repair
+ * (upper case, `:443`, backslashes) are refused as the server refuses them. Spaces are refused
+ * like `@IsUrl()` does. The server stays the authority; its answer then shows on the field.
+ */
+export function isAllowedPosterUrl(value: string): boolean {
   if (/\s/.test(value)) return false;
+  let url: URL;
   try {
-    const url = new URL(value);
-    return url.protocol === 'https:' && url.hostname.includes('.');
+    url = new URL(value);
   } catch {
     return false;
   }
+  return (
+    url.protocol === 'https:' &&
+    url.username === '' &&
+    url.password === '' &&
+    url.port === '' &&
+    (POSTER_HOSTS as readonly string[]).includes(url.hostname) &&
+    value.startsWith(`https://${url.hostname}/`)
+  );
 }
 
 /** Required text: trimmed (the API trims too), then 1 to `max` characters. */
@@ -115,8 +131,8 @@ const posterUrlSchema = z
     `The address must be ${MOVIE_LIMITS.posterUrlMax} characters or fewer.`,
   )
   .refine(
-    (value) => value === '' || isHttpsUrl(value),
-    'Enter a full address starting with https://, for example https://upload.wikimedia.org/poster.jpg.',
+    (value) => value === '' || isAllowedPosterUrl(value),
+    `Enter an https:// address on ${POSTER_HOSTS.join(' or ')}, for example https://upload.wikimedia.org/poster.jpg.`,
   )
   .transform((value) => value || null);
 

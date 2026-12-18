@@ -222,6 +222,62 @@ describe('validation', FORM_FLOW, () => {
     ).not.toHaveAccessibleDescription();
   });
 
+  it('names the accepted poster hosts and refuses another host before sending', async () => {
+    const bodies = recordCreates();
+    const { userEvent: user } = renderPage();
+    const poster = screen.getByRole('textbox', { name: 'Poster image address (optional)' });
+    expect(poster).toHaveAccessibleDescription(
+      expect.stringContaining('Accepted hosts: upload.wikimedia.org and thumb.wikimedia.org.'),
+    );
+    await fillRequiredFields(user);
+
+    await enter(user, poster, 'https://example.org/poster.jpg');
+    await user.tab();
+    expect(poster).toHaveAttribute('aria-invalid', 'true');
+    expect(poster).toHaveAccessibleDescription(
+      expect.stringContaining(
+        'Enter an https:// address on upload.wikimedia.org or thumb.wikimedia.org',
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: 'Add film' }));
+
+    expect(
+      await screen.findByRole('link', { name: /Enter an https:\/\/ address on upload/ }),
+    ).toBeInTheDocument();
+    expect(bodies).toEqual([]);
+  });
+
+  it('puts a poster address the server refuses on the poster field', async () => {
+    server.use(
+      mockApi.post(
+        '/api/v1/movies',
+        () =>
+          problem(400, {
+            errors: [
+              {
+                path: 'posterUrl',
+                message:
+                  'posterUrl must be an https URL on one of these hosts: upload.wikimedia.org, thumb.wikimedia.org (without a user name, password or port)',
+              },
+            ],
+          }),
+        { status: 201 },
+      ),
+    );
+    const { userEvent: user } = renderPage();
+    await fillRequiredFields(user);
+    const poster = screen.getByRole('textbox', { name: 'Poster image address (optional)' });
+    await enter(user, poster, 'https://upload.wikimedia.org/a.jpg');
+
+    await user.click(screen.getByRole('button', { name: 'Add film' }));
+
+    await screen.findByRole('heading', { name: 'There is a problem' });
+    expect(poster).toHaveAttribute('aria-invalid', 'true');
+    expect(poster).toHaveAccessibleDescription(
+      expect.stringContaining('must be an https URL on one of these hosts'),
+    );
+  });
+
   it('shows other failures above the form', async () => {
     server.use(mockApi.post('/api/v1/movies', () => problem(503), { status: 201 }));
     const { userEvent: user, router } = renderPage();
