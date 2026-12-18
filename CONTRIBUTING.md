@@ -94,7 +94,7 @@ The API is NestJS with ES modules. Code for a feature lives in
    call the network before opening it. Every change made by an editor or an admin writes an audit
    entry with `AuditService.record(tx, …)` inside the same transaction. Throw
    `ProblemException({ status, detail, errors })` or a Nest exception; UNIQUE violations become 409
-   on their own.
+   and CHECK violations 400 on their own.
 4. **Repository** (`<feature>.repository.ts`). All Drizzle and SQL access. Only repositories, the
    DB module, the seeder and the test factories import Drizzle or the schema. User text reaches SQL
    only as bound parameters; full-text queries go through `toFtsQuery()`.
