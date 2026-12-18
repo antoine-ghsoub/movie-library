@@ -1,0 +1,2 @@
+// Public surface of the ai-search feature for other features. Import from '@/features/ai-search'.
+export { AskAiPanel, type AskAiPanelProps } from './components/AskAiPanel';
