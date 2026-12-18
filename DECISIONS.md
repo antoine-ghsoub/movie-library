@@ -293,7 +293,7 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   fallback against a local stub of the endpoint, the key never reaching the logs, the seeder and
   the platform layer. The web app has component tests with Testing Library, MSW (unknown requests
   fail the test) and axe. The seed builder has `node:test` unit tests. CI checks the container
-  itself and runs a read-only smoke test against it.
+  itself and runs an HTTP smoke test against it.
 - **Where tests caught real bugs.** Several fixes have a test that fails without them: relevance
   pagination after an insert, `updated_at` untouched by ratings, the title-sort query plan, the
   4,000-character review limit with emoji.
