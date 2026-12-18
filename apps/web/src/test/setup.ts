@@ -20,6 +20,10 @@ installMatchMedia();
 installIntersectionObserver();
 installBrowserApiStubs();
 
+// Pages are lazy routes: the first findBy* in a file waits for them to load cold, which takes
+// longer than the 1 s default while every test file transforms modules at once.
+configure({ asyncUtilTimeout: 3000 });
+
 // Mock API: a request with no handler fails (as a network error, with an "[MSW] Error" line in
 // the output) instead of reaching the network. MSW 3 calls this option onUnhandledFrame; MSW 2
 // called it onUnhandledRequest.
