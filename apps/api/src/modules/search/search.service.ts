@@ -36,7 +36,7 @@ const ADDRESS_LIMITS = [
   { limit: 20, windowMs: DAY },
 ];
 /** The key allows one request at a time; a call takes about 10 s, so the line stays short. */
-const QUEUE_OPTIONS = { maxWaiting: 3, maxWaitMs: 10_000 };
+export const QUEUE_OPTIONS = { maxWaiting: 3, maxWaitMs: 10_000 };
 const CACHE_OPTIONS = { maxEntries: 200, ttlMs: DAY };
 /** How long to stop calling after an upstream 429 that came without Retry-After. */
 const DEFAULT_PAUSE_SECONDS = 60;

@@ -12,7 +12,7 @@ const MODEL = 'haiku';
 /** How long the endpoint may spend on the model. */
 const ENDPOINT_TIMEOUT_MS = 60_000;
 /** Our own limit for the whole HTTP exchange: the endpoint's timeout plus a margin. */
-const REQUEST_TIMEOUT_MS = 70_000;
+export const REQUEST_TIMEOUT_MS = 70_000;
 /** Retry-After values above this are treated as this (a day). */
 const MAX_RETRY_AFTER_SECONDS = 24 * 60 * 60;
 

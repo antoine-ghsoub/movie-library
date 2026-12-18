@@ -13,7 +13,8 @@ export const SERVER_TIMEOUTS = {
   // to be longer than keepAliveTimeout.
   headersTimeout: 10_000,
   // The full request, body included, must arrive within 30 s. This covers receiving only: a
-  // handler may take longer to answer, as the AI search does (up to 75 s).
+  // handler may take longer to answer, as the AI search does (up to about 80 s: 10 s in the AI
+  // queue plus the 70 s limit on the call).
   requestTimeout: 30_000,
   // No socket inactivity timeout: it would cut the connection while the AI search is waiting
   // for the model and nothing is being sent.
