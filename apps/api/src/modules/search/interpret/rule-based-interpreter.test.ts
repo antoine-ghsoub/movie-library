@@ -19,6 +19,14 @@ describe('interpretRules', () => {
     });
   });
 
+  it('does not turn leftover audience words into a text search', () => {
+    // The example offered in the web app's Ask AI panel: "whole" once became q and matched nothing.
+    expect(filtersOf('A funny animated film for the whole family')).toEqual({
+      genre: ['animation', 'family', 'comedy'],
+    });
+    expect(filtersOf('a comedy for everyone')).toEqual({ genre: ['comedy'] });
+  });
+
   describe('years and decades', () => {
     it.each([
       ['90s', { yearFrom: 1990, yearTo: 1999 }],

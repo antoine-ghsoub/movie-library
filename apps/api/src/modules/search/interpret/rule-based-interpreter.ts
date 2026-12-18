@@ -668,7 +668,9 @@ const STOP_WORDS = new Set(
     'its just kind like made me minimum maximum more most movie movies my need nice of on ones ' +
     'only or over please really recommend released set show so some something starring stuff ' +
     'suggest than that the these this those to type under until us very want was watch we were ' +
-    'what which who with you'
+    'what which who with you ' +
+    // Audience words left over once a genre is taken out ("for the whole family").
+    'whole entire everyone everybody'
   ).split(' '),
 );
 
