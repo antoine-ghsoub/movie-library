@@ -17,6 +17,17 @@ data
 .env.*
 *.log
 
+# Machine-local pnpm settings (scripts/use-short-virtual-store.mjs writes a Windows path here).
+# The image must use only the shared settings in pnpm-workspace.yaml.
+.npmrc
+**/.npmrc
+
+# Container definitions: not needed inside the build, and leaving them out means editing them
+# does not invalidate the cached `COPY . .` layer.
+Dockerfile
+.dockerignore
+compose.yaml
+
 # Local planning notes (never committed).
 PLAN.md
 REPLY-TO-*.md
