@@ -1,0 +1,155 @@
+# Seed builder
+
+A one-off script that builds `apps/api/seed/movies.json`, the snapshot of about 500 well-known
+films the API loads into its database. The app reads only that JSON file. It never calls
+Wikidata or Wikipedia at runtime.
+
+Plain Node 22 ES modules with built-in `fetch`. There are no npm dependencies and no `package.json`.
+
+## Usage
+
+```sh
+node tools/build-seed/build.mjs                 # build the snapshot
+node tools/build-seed/build.mjs --check         # validate apps/api/seed/movies.json offline, print statistics
+node tools/build-seed/build.mjs --check other.json
+node --test "tools/build-seed/*.test.mjs"       # unit tests for the pure functions
+```
+
+The first build makes about 150 requests and takes roughly 15 to 25 minutes, mostly because of
+the pauses described under [Network etiquette](#network-etiquette). Every raw response is stored,
+gzipped, in `tools/build-seed/.cache/` (git-ignored), with file names keyed by a hash of the
+request. A rerun with the same inputs therefore runs offline in a few seconds and gives the same
+movies. An interrupted run picks up where it stopped. To take a fresh snapshot of the live data,
+delete the `.cache` folder first.
+
+`--check` exits with status 1 if any rule below is broken, so it can run in CI.
+
+## What it does
+
+1. **Candidate pool** (Wikidata SPARQL). Every item that is an instance of *film*, *animated film*,
+   *animated feature film* or *anime film* and has at least 30 sitelinks. The number of sitelinks
+   (Wikipedia language editions and other Wikimedia sites covering the film) is the popularity
+   measure. The films are ranked in code by sitelinks (descending) and then by numeric QID, so
+   the order never depends on the server.
+2. **Details** (SPARQL, 50 films per query) for the top 1,500. This step fetches the English or
+   language-neutral (`mul`) title, the English Wikipedia article title, the IMDb id, release
+   dates, durations, classes, directors, genres, original languages and countries of origin.
+3. **Overview and poster** (English Wikipedia Action API, 20 articles per call). The overview is
+   the first paragraph of the article intro. The poster is the article's page image. Pages are
+   joined back to films on their Wikidata item, so redirects to another film's article and
+   disambiguation pages are dropped.
+4. **Screening and selection** (pure code, no network). Invalid or unwanted films are dropped and
+   500 are picked under the diversity quotas below.
+5. **Cast and statement order** (Wikidata `wbgetentities`, 25 films per call, then SPARQL labels
+   200 people per query). This runs only for the selected films. Cast comes from *cast member*
+   (P161), or from *voice actor* (P725) when P161 is empty. It is kept in billing order with
+   deprecated statements skipped. The same claims put directors, languages and countries into
+   Wikidata's statement order, which SPARQL does not preserve.
+
+## Code layout
+
+| File            | Role                                                                    |
+| --------------- | ----------------------------------------------------------------------- |
+| `build.mjs`     | Command line entry point: runs the steps in order, writes the file, `--check` |
+| `http.mjs`      | Polite cached JSON client (throttling, retries, cache)                  |
+| `sources.mjs`   | Queries and request parameters for each step; returns raw payloads      |
+| `normalize.mjs` | Pure: raw payloads to candidates and output records                     |
+| `genres.mjs`    | Pure: Wikidata genre labels to the app's 18 genres                      |
+| `validate.mjs`  | Pure: per-record and whole-snapshot rules                               |
+| `select.mjs`    | Pure: diversity selection and its quotas                                |
+| `stats.mjs`     | Pure: summary statistics printed by the build and `--check`             |
+| `*.test.mjs`    | `node:test` unit tests for the pure modules                             |
+
+## Normalisation
+
+- **Title**: the English label, falling back to the `mul` label. About 40% of films have no
+  `en` label.
+- **Year**: the earliest publication date (P577) that is precise to at least a year.
+- **Runtime**: the lowest duration (P2047) in minutes, or `null`. Minutes, hours and seconds are
+  converted.
+- **IMDb id**: the lowest well-formed `tt` id, or `null`.
+- **Directors**: in Wikidata statement order, at most 3. **Cast**: in billing order, at most 8.
+  People with no English or `mul` label are left out.
+- **Genres**: every P136 genre label, plus the P31 class labels (Wikidata sometimes records
+  "documentary film" or "animated feature film" as a class), is mapped onto the fixed list by
+  the regex table in `genres.mjs`. Instances of the animated-film classes always get
+  *Animation*. Labels that match nothing, such as "buddy film", "flashback film" or
+  "independent film", are discarded. If more than 4 genres remain, the ones backed by the most
+  labels are kept, and ties go to the more specific genre (Drama is dropped first). The output
+  is sorted alphabetically.
+- **Languages / countries**: English labels in statement order, with obvious variants merged.
+  For example, "United States of America" becomes "United States" and "American English"
+  becomes "English".
+- **Overview**: the first paragraph of the intro. If it is longer than 900 characters, it is
+  cut after the last full sentence that fits.
+- **Poster**: non-free posters are hosted on English Wikipedia (`/wikipedia/en/`) and are small
+  by policy (around 220 to 300 px wide). The original file is linked. Free posters are hosted
+  on Commons (`/wikipedia/commons/`). Commons originals up to 500 px wide are linked directly.
+  Larger ones are linked through a 500 px thumbnail, because Wikimedia only serves the standard
+  thumbnail widths (250, 330, 500, ...) to hotlinkers and answers any other width with HTTP 400.
+  The tracking query string is removed.
+
+## Validation (a film is dropped if any rule fails)
+
+- It must have a title, a year, at least one director and at least one mapped genre.
+- It must have a poster that is clearly portrait (height at least 1.2 × width), which rules out
+  banners and film stills.
+- It must have an overview of at least 150 characters.
+- It must be a feature film. Short films, film serials, TV series, music videos and anything
+  with a runtime under 40 minutes are dropped.
+- Adult or pornographic titles are dropped.
+
+`--check` applies these rules to every record. It also checks the record key order, that
+Commons thumbnail widths are standard, that each poster's licence matches its host, that `meta`
+is consistent, that records are sorted by numeric QID with unique ids, that the file is
+canonical JSON (2-space indent, LF, trailing newline), and the selection rules below.
+
+## Selection
+
+Quotas are constants at the top of `select.mjs`:
+
+| Rule                      | Value                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Target / hard minimum     | 500 / 400 films                                                                                        |
+| Films per decade          | 1920s 12, 1930s 20, 1940s 25, 1950s 33, 1960s 40, 1970s 50, 1980s 60, 1990s 70, 2000s 75, 2010s 75, 2020s 40 |
+| Earliest year             | 1920                                                                                                   |
+| English-language films    | at most 70% (a film counts as English if English is among its original languages)                     |
+| Films per director        | at most 6 (every credited director counts)                                                             |
+| Films per genre           | at least 10 for each of the 18 genres                                                                  |
+
+Selection makes three passes over the valid candidates in rank order. Each pass respects the
+director cap and the English-language cap:
+
+1. **Genre floors.** Starting with the genre that has the fewest candidates, the best films of
+   each genre are added until it has 10.
+2. **Fill.** A film is added while its decade still has quota left.
+3. **Top up.** If some decades lacked enough valid films, the best remaining films from any
+   decade are added until the target is reached.
+
+## Sources and licences
+
+- **Wikidata** supplies all facts: titles, years, runtimes, people, genres, languages,
+  countries, IMDb ids and sitelink counts. Wikidata is released under
+  [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **English Wikipedia** supplies the overview text, which is licensed
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Overviews may be truncated,
+  and truncation is a modification. Every record keeps `wikipediaUrl` so the app can credit
+  and link the source article. Anything that shows an overview should show that attribution.
+- **Poster images** are hotlinked by URL only. They are never downloaded or redistributed, and
+  they remain the property of their copyright holders. `poster.license` records whether the
+  file is free (Commons) or non-free (fair-use upload on English Wikipedia). Wikimedia allows
+  hotlinking but does not guarantee that the URLs are stable.
+
+## Network etiquette
+
+- Every request sends `User-Agent: movie-library-seed-builder/1.0 (demo project; one-off snapshot)`
+  and nothing personal.
+- Requests are strictly sequential. The builder waits at least 2 s between Wikidata calls and at
+  least 4 s between Wikipedia calls; faster Wikipedia calls were rejected with "You are making
+  too many requests". API calls send `maxlag=5`.
+- A failed request is retried up to 5 attempts in total, waiting 5, 15, 30 and then 60 s, or
+  longer when the server sends `Retry-After`. Retries happen on HTTP 429, on 5xx, on network
+  errors, on `maxlag`, and on a 200 response whose body is not valid JSON. The SPARQL service
+  has returned truncated JSON with status 200.
+- Image files are never requested.
+- Raw responses are cached so that a rerun does not hit the services again.
