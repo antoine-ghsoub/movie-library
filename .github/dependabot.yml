@@ -1,10 +1,15 @@
 version: 2
 updates:
+  # Keeps the commit-SHA pins of third-party actions current (and their # vX.Y.Z comments).
+  # "/" covers .github/workflows only; the composite actions are listed explicitly.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
 
+  # The base image of the root Dockerfile (tag and digest are updated together).
   - package-ecosystem: docker
     directory: /
     schedule:
