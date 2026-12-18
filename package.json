@@ -18,7 +18,10 @@
     "gen:api": "pnpm --filter @movielib/api run openapi && pnpm --filter @movielib/api-client run gen",
     "check:api": "pnpm run gen:api && git diff --exit-code -- packages/api-client/openapi.json packages/api-client/src/schema.d.ts",
     "verify": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run check:api",
-    "test:tools": "node --test \"tools/build-seed/*.test.mjs\""
+    "test:tools": "node --test \"tools/build-seed/*.test.mjs\"",
+    "e2e": "node e2e/support/ensure-build.mjs && playwright test",
+    "e2e:report": "playwright show-report",
+    "e2e:typecheck": "tsc -p e2e/tsconfig.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
