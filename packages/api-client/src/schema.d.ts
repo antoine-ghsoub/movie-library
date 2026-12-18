@@ -622,13 +622,20 @@ export interface components {
             ai: components["schemas"]["AiCountersDto"];
             cgroup: components["schemas"]["CgroupMemoryDto"];
             database: components["schemas"]["DatabaseSizeDto"];
+            eventLoopDelay: components["schemas"]["EventLoopDelayDto"];
+            /** @example unknown */
+            gitSha: string;
             memory: components["schemas"]["ProcessMemoryDto"];
             /** @example v22.16.0 */
             nodeVersion: string;
             /** @example 3600 */
             uptimeSeconds: number;
+            /** @example 1.0.0 */
+            version: string;
         };
         AdminStatsDto: {
+            /** @description Up to 10 movies on the most watchlists, most first. */
+            mostWatchlisted: components["schemas"]["WatchlistedMovieDto"][];
             /** @description Oldest decade first. */
             moviesPerDecade: components["schemas"]["DecadeCountDto"][];
             /** @description All genres, by name. */
@@ -640,6 +647,8 @@ export interface components {
             /** @description Up to 10 movies with at least 3 ratings, best first. */
             topRated: components["schemas"]["TopRatedMovieDto"][];
             totals: components["schemas"]["StatsTotalsDto"];
+            /** @description Exactly one entry per role, lowest rank first (count 0 included). */
+            usersByRole: components["schemas"]["RoleCountDto"][];
         };
         AdminUserDto: {
             /**
@@ -880,6 +889,18 @@ export interface components {
             password: string;
             /** @example member */
             role: components["schemas"]["Role"];
+        };
+        EventLoopDelayDto: {
+            /**
+             * @description Median delay in milliseconds.
+             * @example 10.2
+             */
+            p50Ms: number;
+            /**
+             * @description 99th percentile delay in milliseconds.
+             * @example 14.8
+             */
+            p99Ms: number;
         };
         GenreCountDto: {
             /** @example 57 */
@@ -1409,6 +1430,12 @@ export interface components {
         ReviewStatus: "visible" | "hidden";
         /** @enum {string} */
         Role: "member" | "editor" | "admin";
+        RoleCountDto: {
+            /** @example 44 */
+            count: number;
+            /** @example member */
+            role: components["schemas"]["Role"];
+        };
         ScoreCountDto: {
             /** @example 310 */
             count: number;
@@ -1425,6 +1452,8 @@ export interface components {
              * @example 500
              */
             movies: number;
+            /** @example 3200 */
+            people: number;
             /** @example 1500 */
             ratings: number;
             /** @example 120 */
@@ -1505,6 +1534,19 @@ export interface components {
             count: number;
             /** @example English */
             value: string;
+        };
+        WatchlistedMovieDto: {
+            /**
+             * @description Watchlists the movie is on.
+             * @example 9
+             */
+            count: number;
+            /** @example 42 */
+            id: number;
+            /** @example Blade Runner */
+            title: string;
+            /** @example 1982 */
+            year: number;
         };
     };
     responses: never;

@@ -1,30 +1,30 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
-import {
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  NotImplementedException,
-  Post,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Post, Res } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CurrentUser, Roles } from '../../common/auth/access.decorators.js';
 import type { AuthUser } from '../../common/auth/auth-user.js';
 import { RequestId } from '../../common/http/request-id.js';
+import { SeedService } from '../../seed/seed.service.js';
+import { AdminService, exportFileName } from './admin.service.js';
 import { AdminExportDto, AdminRuntimeDto, AdminStatsDto } from './dto/admin.dto.js';
+import { RuntimeService } from './runtime.service.js';
 
 /** Admin dashboard: statistics, runtime health, export and demo reset. */
 @ApiTags('admin')
 @Controller('admin')
 export class AdminController {
+  constructor(
+    private readonly admin: AdminService,
+    private readonly runtime: RuntimeService,
+    private readonly seed: SeedService,
+  ) {}
+
   @Get('stats')
   @Roles('admin')
   @ApiOperation({ summary: 'Catalog and activity statistics for the dashboard charts' })
   @ApiOkResponse({ type: AdminStatsDto })
   getAdminStats(): AdminStatsDto {
-    throw new NotImplementedException();
+    return this.admin.getStats();
   }
 
   @Get('runtime')
@@ -32,7 +32,7 @@ export class AdminController {
   @ApiOperation({ summary: 'Process memory, container memory, database size and AI counters' })
   @ApiOkResponse({ type: AdminRuntimeDto })
   getRuntime(): AdminRuntimeDto {
-    throw new NotImplementedException();
+    return this.runtime.snapshot();
   }
 
   @Get('export')
@@ -48,7 +48,9 @@ export class AdminController {
     },
   })
   exportData(@Res({ passthrough: true }) response: Response): AdminExportDto {
-    throw new NotImplementedException();
+    const now = new Date();
+    response.setHeader('Content-Disposition', `attachment; filename="${exportFileName(now)}"`);
+    return this.admin.exportData(now);
   }
 
   @Post('reset-demo')
@@ -59,7 +61,10 @@ export class AdminController {
     description: 'Restores the seed catalog and demo activity; keeps admin accounts.',
   })
   @ApiNoContentResponse({ description: 'Demo data restored.' })
-  resetDemoData(@CurrentUser() user: AuthUser, @RequestId() requestId: string): Promise<void> {
-    throw new NotImplementedException();
+  async resetDemoData(
+    @CurrentUser() user: AuthUser,
+    @RequestId() requestId: string,
+  ): Promise<void> {
+    await this.seed.resetDemoData(user, requestId);
   }
 }

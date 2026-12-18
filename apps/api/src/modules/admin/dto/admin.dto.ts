@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ROLES, type Role } from '../../../common/domain.js';
 import { GenreRefDto } from '../../genres/dto/genre.dto.js';
 import { AuditEntryDto } from '../../audit/dto/audit-entry.dto.js';
 
@@ -10,6 +11,9 @@ export class StatsTotalsDto {
 
   @ApiProperty({ example: 2 })
   deletedMovies!: number;
+
+  @ApiProperty({ example: 3200 })
+  people!: number;
 
   @ApiProperty({ example: 48 })
   users!: number;
@@ -65,9 +69,38 @@ export class TopRatedMovieDto {
   ratingCount!: number;
 }
 
+export class RoleCountDto {
+  @ApiProperty({ enum: ROLES, enumName: 'Role', example: 'member' })
+  role!: Role;
+
+  @ApiProperty({ example: 44 })
+  count!: number;
+}
+
+export class WatchlistedMovieDto {
+  @ApiProperty({ example: 42 })
+  id!: number;
+
+  @ApiProperty({ example: 'Blade Runner' })
+  title!: string;
+
+  @ApiProperty({ example: 1982 })
+  year!: number;
+
+  @ApiProperty({ description: 'Watchlists the movie is on.', example: 9 })
+  count!: number;
+}
+
 export class AdminStatsDto {
   @ApiProperty({ type: () => StatsTotalsDto })
   totals!: StatsTotalsDto;
+
+  @ApiProperty({
+    type: () => RoleCountDto,
+    isArray: true,
+    description: 'Exactly one entry per role, lowest rank first (count 0 included).',
+  })
+  usersByRole!: RoleCountDto[];
 
   @ApiProperty({ type: () => GenreCountDto, isArray: true, description: 'All genres, by name.' })
   moviesPerGenre!: GenreCountDto[];
@@ -88,6 +121,13 @@ export class AdminStatsDto {
     description: 'Up to 10 movies with at least 3 ratings, best first.',
   })
   topRated!: TopRatedMovieDto[];
+
+  @ApiProperty({
+    type: () => WatchlistedMovieDto,
+    isArray: true,
+    description: 'Up to 10 movies on the most watchlists, most first.',
+  })
+  mostWatchlisted!: WatchlistedMovieDto[];
 
   @ApiProperty({ type: () => AuditEntryDto, isArray: true, description: 'Latest 10 entries.' })
   recentActivity!: AuditEntryDto[];
@@ -160,12 +200,30 @@ export class AiCountersDto {
   queued!: number;
 }
 
+/** From perf_hooks.monitorEventLoopDelay, over the whole uptime. */
+export class EventLoopDelayDto {
+  @ApiProperty({ description: 'Median delay in milliseconds.', example: 10.2 })
+  p50Ms!: number;
+
+  @ApiProperty({ description: '99th percentile delay in milliseconds.', example: 14.8 })
+  p99Ms!: number;
+}
+
 export class AdminRuntimeDto {
+  @ApiProperty({ example: '1.0.0' })
+  version!: string;
+
+  @ApiProperty({ example: 'unknown' })
+  gitSha!: string;
+
   @ApiProperty({ example: 3600 })
   uptimeSeconds!: number;
 
   @ApiProperty({ example: 'v22.16.0' })
   nodeVersion!: string;
+
+  @ApiProperty({ type: () => EventLoopDelayDto })
+  eventLoopDelay!: EventLoopDelayDto;
 
   @ApiProperty({ type: () => ProcessMemoryDto })
   memory!: ProcessMemoryDto;
