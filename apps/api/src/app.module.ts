@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import { CsrfGuard } from './common/auth/csrf.guard.js';
 import { RolesGuard } from './common/auth/roles.guard.js';
 import { SessionGuard } from './common/auth/session.guard.js';
 import { CommonModule } from './common/common.module.js';
+import { AppThrottlerGuard } from './common/security/app-throttler.guard.js';
 import { ConfigModule } from './config/config.module.js';
 import { DbModule } from './db/db.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -52,7 +52,7 @@ import { SeedModule } from './seed/seed.module.js';
     // Global guards run in this order on every request:
     // 1. rate limit, 2. resolve the session (401 unless @Public), 3. CSRF on unsafe methods,
     // 4. minimum role from @Roles (403).
-    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: AppThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
     { provide: APP_GUARD, useClass: CsrfGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

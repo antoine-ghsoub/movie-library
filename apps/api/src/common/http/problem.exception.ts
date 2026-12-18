@@ -11,6 +11,8 @@ export interface ProblemOptions {
   /** Problem type URI; defaults to `about:blank`. */
   type?: string;
   errors?: FieldError[];
+  /** Sent as the Retry-After header (seconds), for 429 and 503 answers. */
+  retryAfterSeconds?: number;
 }
 
 /**
@@ -26,10 +28,12 @@ export interface ProblemOptions {
 export class ProblemException extends HttpException {
   readonly problemType: string;
   readonly errors: FieldError[] | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(options: ProblemOptions) {
     super(options.detail ?? '', options.status);
     this.problemType = options.type ?? 'about:blank';
     this.errors = options.errors;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }

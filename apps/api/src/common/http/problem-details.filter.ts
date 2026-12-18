@@ -1,6 +1,7 @@
 import { Catch, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AppRequest } from './app-request.js';
+import { ProblemException } from './problem.exception.js';
 import { toProblem } from './to-problem.js';
 
 /**
@@ -21,7 +22,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       requestId: request.requestId,
     });
 
-    if (problem.status >= 500) {
+    // A ProblemException is an answer the code chose (such as "busy, retry later"), not a failure;
+    // logging each one with its stack would only add load when the server is already flooded.
+    if (problem.status >= 500 && !(exception instanceof ProblemException)) {
       // The full error goes to the log (with the request ID to correlate), never to the client.
       this.logger.error(
         `Unhandled error in request ${problem.requestId}`,
@@ -31,6 +34,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     if (response.headersSent) {
       return;
+    }
+    if (exception instanceof ProblemException && exception.retryAfterSeconds !== undefined) {
+      response.setHeader('Retry-After', String(exception.retryAfterSeconds));
     }
     response.status(problem.status).type('application/problem+json').json(problem);
   }

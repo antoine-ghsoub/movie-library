@@ -14,9 +14,9 @@ import { SessionCookie } from '../../common/auth/session-cookie.js';
 import { SessionService } from '../../common/auth/session.service.js';
 import { ApiProblems } from '../../common/http/api-problems.decorator.js';
 import {
-  THROTTLE_LOGIN,
   THROTTLE_PASSWORD_CHANGE,
   THROTTLE_REGISTER,
+  ThrottleLogin,
 } from '../../common/security/throttle.js';
 import { AuthService } from './auth.service.js';
 import {
@@ -45,7 +45,7 @@ export class AuthController {
     description: 'Sets the session cookie. 403 when registration is closed or the user cap is hit.',
   })
   @ApiCreatedResponse({ type: AuthResponseDto })
-  @ApiProblems(400, 403, 409, 429)
+  @ApiProblems(400, 403, 409, 429, 503)
   async register(
     @Body() body: RegisterDto,
     @Req() request: Request,
@@ -58,14 +58,14 @@ export class AuthController {
 
   @Post('login')
   @Public()
-  @Throttle(THROTTLE_LOGIN)
+  @ThrottleLogin()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Sign in with e-mail and password',
     description: 'Sets the session cookie. Wrong credentials and disabled accounts are both 401.',
   })
   @ApiOkResponse({ type: AuthResponseDto })
-  @ApiProblems(400, 401, 403, 429)
+  @ApiProblems(400, 401, 403, 429, 503)
   async login(
     @Body() body: LoginDto,
     @Req() request: Request,
@@ -115,7 +115,7 @@ export class AuthController {
       'Refused (403) for demo accounts.',
   })
   @ApiNoContentResponse({ description: 'Password changed.' })
-  @ApiProblems(400, 429)
+  @ApiProblems(400, 429, 503)
   changePassword(
     @CurrentUser() user: AuthUser,
     @Body() body: ChangePasswordDto,

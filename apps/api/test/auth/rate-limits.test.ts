@@ -1,6 +1,6 @@
 // The throttle presets of the auth routes (src/common/security/throttle.ts), with the limiter on.
 // TRUST_PROXY makes the app read the client IP from X-Forwarded-For, so one test can play
-// several clients. Every limit is per route, so the three routes do not share a budget.
+// several clients. Every limit is per route, so the routes do not share a budget.
 import type { Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anonymous, loginAs } from '../helpers/agents.js';
@@ -46,6 +46,33 @@ describe('auth rate limits', () => {
       await login(VICTIM_IP, victim.email, TEST_PASSWORD).expect(200);
       // The attacker's IP is not blocked for other accounts either: the key is IP + e-mail.
       await login(ATTACKER_IP, 'someone-else@test.local', 'guess').expect(401);
+    });
+  });
+
+  describe('POST /auth/login: also 20 per minute per IP, whatever the e-mail', () => {
+    const FLOOD_IP = '192.0.2.30';
+    const NEIGHBOUR_IP = '192.0.2.31';
+    const login = (ip: string, email: string, password: string) =>
+      anonymous(t).post('/api/v1/auth/login').set('X-Forwarded-For', ip).send({ email, password });
+
+    it('answers 429 to the 21st attempt from one IP that rotates the e-mail address', async () => {
+      const owner = createUser(t.db, { email: 'flood-owner@test.local' });
+      for (let attempt = 1; attempt <= 20; attempt++) {
+        await login(FLOOD_IP, `rotated${attempt}@test.local`, 'guess').expect(401);
+      }
+
+      expectTooManyRequests(await login(FLOOD_IP, 'rotated21@test.local', 'guess'));
+      // Blocked for every account, even with the right password, until the minute is over.
+      expectTooManyRequests(await login(FLOOD_IP, owner.email, TEST_PASSWORD));
+
+      // Another IP is not affected.
+      await login(NEIGHBOUR_IP, owner.email, TEST_PASSWORD).expect(200);
+    });
+
+    it('does not apply to the other routes', async () => {
+      for (let i = 0; i < 25; i++) {
+        await anonymous(t).post('/api/v1/auth/logout').set('X-Forwarded-For', FLOOD_IP).expect(204);
+      }
     });
   });
 

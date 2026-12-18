@@ -3,7 +3,7 @@ import { performance } from 'node:perf_hooks';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { AuditService } from '../common/audit/audit.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { PasswordService } from '../common/auth/password.service.js';
+import { PasswordService, ServerBusyException } from '../common/auth/password.service.js';
 import { SessionService } from '../common/auth/session.service.js';
 import { APP_CONFIG, type AppConfig } from '../config/app-config.js';
 import type { AppTransaction } from '../db/connection.js';
@@ -131,6 +131,10 @@ export class SeedService implements OnApplicationBootstrap {
     return this.finish(result, plan, started);
   }
 
+  /**
+   * Hashes one password at a time (each `await` finishes before the next starts), so the seeder
+   * never has more than one hash waiting and cannot meet PasswordService's waiting-line limit.
+   */
   private async planAccounts(now: Date): Promise<AccountPlan> {
     const existing = new Map(
       this.repository.findDemoAccounts(ALL_DEMO_EMAILS).map((row) => [row.email, row]),
@@ -193,9 +197,17 @@ export class SeedService implements OnApplicationBootstrap {
     return plan;
   }
 
-  /** A stored hash that cannot be parsed counts as "does not match". */
+  /**
+   * A stored hash that cannot be parsed counts as "does not match". A busy password service does
+   * not: during a demo reset that would rewrite the admin password and end its sessions.
+   */
   private matches(passwordHash: string, password: string): Promise<boolean> {
-    return this.passwords.verify(passwordHash, password).catch(() => false);
+    return this.passwords.verify(passwordHash, password).catch((error: unknown) => {
+      if (error instanceof ServerBusyException) {
+        throw error;
+      }
+      return false;
+    });
   }
 
   private apply(

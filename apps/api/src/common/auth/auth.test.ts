@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { hasRole } from './auth-user.js';
 import { originMatchesHost } from './csrf.guard.js';
-import { PasswordService } from './password.service.js';
+import { Semaphore } from '../semaphore.js';
+import {
+  createPasswordSlots,
+  PasswordService,
+  PRODUCTION_HASH_OPTIONS,
+  ServerBusyException,
+} from './password.service.js';
 
 describe('hasRole', () => {
   it.each([
@@ -38,7 +44,8 @@ describe('originMatchesHost', () => {
 });
 
 describe('PasswordService', () => {
-  const service = new PasswordService({ memoryCost: 1024, timeCost: 1, parallelism: 1 });
+  const cheap = { memoryCost: 1024, timeCost: 1, parallelism: 1 };
+  const service = new PasswordService(cheap, createPasswordSlots());
 
   it('hashes with argon2id and the configured cost, and verifies', async () => {
     const digest = await service.hash('correct horse battery');
@@ -49,9 +56,31 @@ describe('PasswordService', () => {
   });
 
   it('verifies hashes made with other parameters (they are encoded in the hash)', async () => {
-    const strong = new PasswordService({ memoryCost: 19456, timeCost: 2, parallelism: 1 });
+    const strong = new PasswordService(PRODUCTION_HASH_OPTIONS, createPasswordSlots());
     const digest = await strong.hash('correct horse battery');
 
     await expect(service.verify(digest, 'correct horse battery')).resolves.toBe(true);
+  });
+
+  it('refuses with a 503 and Retry-After, without hashing, when no slot is free and the line is full', async () => {
+    const slots = new Semaphore(1, { maxWaiting: 0 });
+    const busy = new PasswordService(cheap, slots);
+    let release!: () => void;
+    const held = slots.run(() => new Promise<void>((resolve) => (release = resolve)));
+
+    const attempts = [() => busy.hash('pw'), () => busy.verify('$argon2id$not-checked', 'pw')];
+    for (const attempt of attempts) {
+      const error: unknown = await attempt().catch((rejection: unknown) => rejection);
+      expect(error).toBeInstanceOf(ServerBusyException);
+      expect(error).toMatchObject({
+        retryAfterSeconds: 2,
+        message: 'The server is busy. Try again in a moment.',
+      });
+      expect((error as ServerBusyException).getStatus()).toBe(503);
+    }
+
+    release();
+    await held;
+    await expect(busy.hash('pw')).resolves.toMatch(/^\$argon2id\$/);
   });
 });
