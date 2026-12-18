@@ -142,6 +142,11 @@ export class ReviewsService {
       if (!canEditReview(user, review)) {
         throw new ForbiddenException('Only the author can edit a review.');
       }
+      // `body` is already normalised (see ReviewInputDto). Saving the same text is not an edit:
+      // writing it would move updated_at, and the review would show as edited.
+      if (body === review.body) {
+        return toReviewDto(review, user);
+      }
       this.reviews.updateBody(tx, id, body);
       return toReviewDto(this.findVisible(tx, id, user), user);
     });

@@ -449,6 +449,38 @@ describe('reviews', () => {
       expect(storedReview(review.id)?.body).toBe('Second thoughts.');
     });
 
+    it.each([
+      ['the identical text', 'First line.\nSecond line.'],
+      ['text that only differs before normalisation', '  First line.\r\nSecond line.\t'],
+    ])('does not mark the review edited when saved with %s', async (_label, body) => {
+      const author = createUser(t.db);
+      const review = createReview(t.db, {
+        movieId: createMovie(t.db).id,
+        userId: author.id,
+        body: 'First line.\nSecond line.',
+      });
+      const writtenAt = new Date('2020-01-01T00:00:00.000Z');
+      t.db
+        .update(reviews)
+        .set({ createdAt: writtenAt, updatedAt: writtenAt })
+        .where(eq(reviews.id, review.id))
+        .run();
+
+      const response = await loginAs(t, author)
+        .patch(reviewUrl(review.id))
+        .send({ body })
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        id: review.id,
+        body: 'First line.\nSecond line.',
+        createdAt: writtenAt.toISOString(),
+        updatedAt: writtenAt.toISOString(),
+        isMine: true,
+      });
+      expect(storedReview(review.id)?.updatedAt).toEqual(writtenAt);
+    });
+
     it('keeps a hidden review hidden', async () => {
       const { author, review } = reviewByNewAuthor('hidden');
 
