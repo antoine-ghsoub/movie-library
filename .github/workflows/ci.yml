@@ -41,6 +41,7 @@ jobs:
       - name: Release notes dry run
         run: .github/scripts/check-release-notes.sh
       - run: pnpm typecheck
+      - run: pnpm e2e:typecheck
       - run: pnpm build
       - run: pnpm check:api
       - run: pnpm test:tools
@@ -70,6 +71,52 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @movielib/web test
+
+  # The Playwright journeys (e2e/README.md) against the built app on 127.0.0.1, with the stand-in
+  # AI endpoint. With CI set, Playwright retries a failed test once and records its trace.
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >>"$GITHUB_OUTPUT"
+
+      # Only the browser download is cached; the system libraries it needs come from apt on
+      # every run (a cache restore cannot install them).
+      - name: Cache the Chromium download
+        id: browser-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Chromium and its system dependencies
+        if: steps.browser-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install Chromium's system dependencies
+        if: steps.browser-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - run: pnpm e2e
+
+      - name: Upload the Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # Builds the production image and runs it exactly as the server will (compose.yaml mirrors the
   # server's limits), then checks it from the inside (container-checks.sh) and over HTTP
@@ -262,7 +309,7 @@ jobs:
   publish:
     name: Publish image
     if: github.event_name == 'push'
-    needs: [static, test-api, test-web, container]
+    needs: [static, test-api, test-web, e2e, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     # No concurrency group: GitHub cancels a job that waits in a group as soon as a newer one
