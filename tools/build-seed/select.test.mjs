@@ -49,6 +49,23 @@ describe('selectMovies', () => {
     assert.equal(selected.length, 5);
   });
 
+  test('spreads the English allowance over the decades instead of spending it on the best-linked one', () => {
+    const recent = [1, 2, 3, 4].map((i) => film({ year: 2005, sitelinks: 100 - i, language: 'English' }));
+    const recentForeign = [1, 2].map((i) => film({ year: 2005, sitelinks: 50 - i }));
+    const older = [1, 2].map((i) => film({ year: 1995, sitelinks: 10 - i, language: 'English' }));
+    const olderForeign = [1, 2].map((i) => film({ year: 1995, sitelinks: 5 - i }));
+    const selected = selectMovies([...recent, ...recentForeign, ...older, ...olderForeign], {
+      ...options,
+      target: 8,
+      decadeQuotas: { 1990: 4, 2000: 4 },
+      maxEnglishShare: 0.5,
+    });
+    const englishIn = (year) => selected.filter((f) => f.year === year && f.languages[0].name === 'English').length;
+    assert.equal(englishIn(2005), 2);
+    assert.equal(englishIn(1995), 2);
+    assert.equal(selected.length, 8);
+  });
+
   test('fills decade quotas first, then tops up from any decade', () => {
     const nineties = [1, 2, 3].map((i) => film({ year: 1995, sitelinks: 100 - i }));
     const noughties = [1, 2].map((i) => film({ year: 2005, sitelinks: 10 - i }));
