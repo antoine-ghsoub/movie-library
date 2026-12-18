@@ -49,7 +49,7 @@ describe('site header', () => {
     const { userEvent, router } = renderApp({ route: '/watchlist', user: testUsers.editor });
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Account menu, Eddie Editor' }),
+      await screen.findByRole('button', { name: 'Eddie Editor, account menu' }),
     );
     const menu = await screen.findByRole('menu');
     expect(within(menu).getByText('Editor')).toBeInTheDocument();

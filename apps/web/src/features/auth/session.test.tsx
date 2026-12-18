@@ -42,7 +42,7 @@ describe('starting the app', () => {
     );
     expect(screen.getByText('2.0.1')).toBeInTheDocument();
     expect(
-      await screen.findByRole('button', { name: 'Account menu, Eddie Editor' }),
+      await screen.findByRole('button', { name: 'Eddie Editor, account menu' }),
     ).toBeInTheDocument();
     expect(requests).toBe(2);
   });
@@ -79,7 +79,7 @@ describe('signing out', () => {
     });
 
     await userEvent.click(
-      await screen.findByRole('button', { name: 'Account menu, Eddie Editor' }),
+      await screen.findByRole('button', { name: 'Eddie Editor, account menu' }),
     );
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
@@ -94,7 +94,7 @@ describe('signing out', () => {
     server.use(mockApi.post('/api/v1/auth/logout', () => problem(503)));
     const { userEvent, router } = renderApp({ route: '/watchlist', user: testUsers.member });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Account menu, Mina Member' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Mina Member, account menu' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
 
     expect(await screen.findByText('You are still signed in.')).toBeInTheDocument();

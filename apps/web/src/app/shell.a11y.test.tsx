@@ -28,7 +28,7 @@ describe('app shell accessibility', () => {
   it('has no axe violations with the account menu and the mobile menu open', async () => {
     const desktop = renderApp({ user: testUsers.editor });
     await desktop.userEvent.click(
-      await screen.findByRole('button', { name: 'Account menu, Eddie Editor' }),
+      await screen.findByRole('button', { name: 'Eddie Editor, account menu' }),
     );
     await screen.findByRole('menu');
     await expectNoAxeViolations(document.body);

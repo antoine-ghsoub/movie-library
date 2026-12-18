@@ -28,9 +28,10 @@ export function AccountMenu({ user }: { user: SessionUser }) {
         <Button
           variant="ghost"
           className="h-10 gap-2 pr-3 pl-1.5"
-          aria-label={`Account menu, ${user.displayName}`}
+          // Starts with the visible text (WCAG 2.5.3 Label in Name), so voice control can target it.
+          aria-label={`${user.displayName}, account menu`}
         >
-          <Avatar>
+          <Avatar aria-hidden>
             <AvatarFallback>{initials(user.displayName)}</AvatarFallback>
           </Avatar>
           <span className="hidden max-w-40 truncate lg:inline">{user.displayName}</span>
