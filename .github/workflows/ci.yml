@@ -75,6 +75,9 @@ jobs:
     env:
       # Read by compose.yaml: run the image built below instead of building one.
       IMAGE: movielib:ci
+      # Every docker compose command in this job layers the CI override on compose.yaml: it adds
+      # TRUST_PROXY for the load test (see the file) and changes no limit.
+      COMPOSE_FILE: compose.yaml:.github/ci/compose.load.yaml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -118,30 +121,76 @@ jobs:
           METRICS_FILE: ${{ runner.temp }}/container-metrics.env
         run: scripts/container-checks.sh movielib
 
+      # ADMIN_PASSWORD: the documented local review password compose.yaml gives the admin when
+      # none is passed (not a secret), so the admin checks run too.
       - name: Smoke test
         env:
           EXPECTED_SHA: ${{ github.sha }}
+          ADMIN_PASSWORD: local-demo-admin-1
         run: scripts/smoke.sh http://localhost:4100
 
-      # ---------------------------------------------------------------------------------------
-      # Extension point (QA agent): end-to-end and load tests run here, against this container.
-      # - Playwright e2e: browsers treat localhost as a secure context and the server is plain
-      #   HTTP on a public address, so target the runner's own IP, not localhost:
-      #     BASE_URL="http://$(hostname -I | awk '{print $1}'):4100"
-      # - Load test (scripts/load.mjs), then gate memory and stability after the load:
-      #     scripts/container-checks.sh movielib memory restarts
-      # - Persistence: `docker compose restart`, then `docker compose up --detach --no-build
-      #   --force-recreate`; after each, smoke.sh again (data must survive in the volume).
-      # ---------------------------------------------------------------------------------------
+      # Playwright e2e (another work package) goes here, against the runner's own IP rather than
+      # localhost, which browsers treat as a secure context:
+      #   BASE_URL="http://$(hostname -I | awk '{print $1}'):4100"
+
+      # Node and autocannon for the load test (scripts/load.mjs).
+      - uses: ./.github/actions/setup-workspace
+
+      # 60 s of mixed reads at 20 connections, under the production limits. Fails on any 5xx,
+      # connection error or 429, or a p99 over the budget in scripts/load.mjs.
+      - name: Load test
+        env:
+          METRICS_FILE: ${{ runner.temp }}/container-metrics.env
+        run: node scripts/load.mjs http://localhost:4100
+
+      # The cgroup's high-water mark now includes the load test; the container must never have
+      # restarted or been OOM-killed. Disk: image + volume + the logs the load test produced.
+      - name: Memory, stability and disk after the load test
+        env:
+          METRICS_FILE: ${{ runner.temp }}/container-metrics.env
+        run: scripts/container-checks.sh movielib memory restarts disk
+
+      # Data written before a restart must still be there after it, and again in a new container
+      # on the same volume (an upgrade), where the seed must not run a second time.
+      - name: Persistence across a restart
+        env:
+          METRICS_FILE: ${{ runner.temp }}/container-metrics.env
+        run: |
+          node scripts/persistence.mjs write "$RUNNER_TEMP/persistence.json" http://localhost:4100
+          docker restart movielib
+          node scripts/persistence.mjs verify "$RUNNER_TEMP/persistence.json" http://localhost:4100
+          echo persistence_restart=pass >>"$METRICS_FILE"
+
+      - name: Persistence in a new container on the same volume
+        env:
+          METRICS_FILE: ${{ runner.temp }}/container-metrics.env
+        run: |
+          docker compose rm --stop --force movielib
+          docker volume inspect movielib_movielib-data --format 'volume kept: {{.Name}}'
+          docker compose up --detach --no-build --pull never
+          node scripts/persistence.mjs verify "$RUNNER_TEMP/persistence.json" http://localhost:4100
+          scripts/container-checks.sh movielib healthy restarts
+          echo persistence_recreate=pass >>"$METRICS_FILE"
+
+      - name: Smoke test (new container)
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+          ADMIN_PASSWORD: local-demo-admin-1
+        run: scripts/smoke.sh http://localhost:4100
 
       - name: Job summary
         if: always()
         env:
           METRICS_FILE: ${{ runner.temp }}/container-metrics.env
         run: |
-          # Values written by container-checks.sh (the last one wins if a check ran twice);
-          # "n/a" when the checks did not get that far. Also printed to the log (tee).
+          # Values written by container-checks.sh, load.mjs and the persistence steps (the last
+          # one wins if a check ran twice, so the peak memory is the one measured after the load
+          # test); "n/a" when the job did not get that far. Also printed to the log (tee).
           image_mb=n/a cold_start_s=n/a memory_peak_mib=n/a
+          load_connections=n/a load_duration_s=n/a load_requests=n/a load_rps=n/a
+          load_p50_ms=n/a load_p95_ms=n/a load_p99_ms=n/a load_non2xx=n/a load_5xx=n/a load_errors=n/a
+          disk_total_mb=n/a disk_image_mb=n/a disk_data_mb=n/a disk_logs_mb=n/a
+          persistence_restart=n/a persistence_recreate=n/a
           if [ -f "$METRICS_FILE" ]; then . "$METRICS_FILE"; fi
           {
             echo '## Container image'
@@ -150,7 +199,12 @@ jobs:
             echo '| --- | --- | --- |'
             echo "| Image size (uncompressed) | ${image_mb} MB | 450 MB (target 350 MB) |"
             echo "| Cold start, container start to /ready | ${cold_start_s} s | 30 s |"
-            echo "| Peak memory since start (cgroup memory.peak) | ${memory_peak_mib} MiB | 400 MiB (limit 512 MiB) |"
+            echo "| Peak memory, including the load test (cgroup memory.peak) | ${memory_peak_mib} MiB | 400 MiB (limit 512 MiB) |"
+            echo "| Load: ${load_connections} connections for ${load_duration_s} s | ${load_requests} requests, ${load_rps} req/s | |"
+            echo "| Load latency p50 / p95 / p99 | ${load_p50_ms} / ${load_p95_ms} / ${load_p99_ms} ms | p95 300 ms, p99 500 ms |"
+            echo "| Load non-2xx / 5xx / connection errors | ${load_non2xx} / ${load_5xx} / ${load_errors} | 0 / 0 / 0 |"
+            echo "| Disk: image + data + logs | ${disk_total_mb} MB (${disk_image_mb} + ${disk_data_mb} + ${disk_logs_mb}) | 2000 MB |"
+            echo "| Data survives a restart / a new container on the volume | ${persistence_restart} / ${persistence_recreate} | pass / pass |"
             if docker image inspect "$IMAGE" >/dev/null 2>&1; then
               echo
               echo '<details><summary>Largest directories in /app (MB)</summary>'

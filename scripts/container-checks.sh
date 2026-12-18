@@ -6,6 +6,7 @@
 #   scripts/container-checks.sh movielib memory restarts         only some checks (e.g. after a load test)
 #
 # Checks: cold_start healthy platform image_size user read_only writable limits restarts memory
+#         disk (not in the default list: run it after a load test, when the logs have grown)
 # Run it right after `docker compose up -d`: cold_start measures from the container's start to
 # the first 200 from /ready, so it is only meaningful on a fresh start.
 #
@@ -14,6 +15,7 @@
 #   MAX_IMAGE_MB       image size budget, in MB as `docker images` shows it (10^6 bytes)   450
 #   MAX_COLD_START_S   cold start budget in seconds                                          30
 #   MAX_MEM_MB         peak memory budget in MiB (the unit of `--memory 512m`)              400
+#   MAX_DISK_MB        image + data volume + container logs, in MB (10^6 bytes)             2000
 #   METRICS_FILE       if set, measured values are appended to it as key=value lines (CI)
 set -eu
 
@@ -28,6 +30,7 @@ BASE_URL=${BASE_URL:-http://localhost:4100}
 MAX_IMAGE_MB=${MAX_IMAGE_MB:-450}
 MAX_COLD_START_S=${MAX_COLD_START_S:-30}
 MAX_MEM_MB=${MAX_MEM_MB:-400}
+MAX_DISK_MB=${MAX_DISK_MB:-2000}
 METRICS_FILE=${METRICS_FILE:-}
 
 checks=0
@@ -185,6 +188,32 @@ check_memory() {
     pass "peak memory: ${mib} MiB (budget ${MAX_MEM_MB} MiB, limit 512 MiB)"
   else
     fail "peak memory: ${mib} MiB, over the ${MAX_MEM_MB} MiB budget"
+  fi
+}
+
+check_disk() {
+  # The server has 2 GB for everything: the image, the /data volume and Docker's log files.
+  # The image size is uncompressed, as it sits on disk. The log files belong to root on the
+  # host, hence sudo (passwordless on CI runners). Rotation caps them at 3 x 10 MB.
+  local image_mb data_mb log_path log_kb log_mb total_mb
+  image_mb=$(($(docker image inspect --format '{{.Size}}' "$(inspect '{{.Image}}')") / 1000000))
+  data_mb=$(($(docker exec "$CONTAINER" du -sk /data | cut -f 1) * 1024 / 1000000))
+  log_path=$(inspect '{{.LogPath}}')
+  if ! log_kb=$(sudo -n sh -c "du -ck '$log_path'*" 2>/dev/null); then
+    fail "disk: cannot read the size of the container log ($log_path)"
+    return
+  fi
+  log_kb=$(printf '%s\n' "$log_kb" | tail -n 1 | cut -f 1)
+  log_mb=$((log_kb * 1024 / 1000000))
+  total_mb=$((image_mb + data_mb + log_mb))
+  metric disk_image_mb "$image_mb"
+  metric disk_data_mb "$data_mb"
+  metric disk_logs_mb "$log_mb"
+  metric disk_total_mb "$total_mb"
+  if [ "$total_mb" -le "$MAX_DISK_MB" ]; then
+    pass "disk: ${total_mb} MB (image ${image_mb} + data ${data_mb} + logs ${log_mb}; budget ${MAX_DISK_MB} MB)"
+  else
+    fail "disk: ${total_mb} MB (image ${image_mb} + data ${data_mb} + logs ${log_mb}), over the ${MAX_DISK_MB} MB budget"
   fi
 }
 
