@@ -99,7 +99,16 @@ export function makeRuntime(overrides: Partial<AdminRuntime> = {}): AdminRuntime
       limitBytes: 512 * 1024 * 1024,
     },
     database: { fileBytes: 4_200_000, walBytes: 120_000 },
-    ai: { mode: 'live', calls: 12, failures: 1, cacheHits: 4, queued: 0 },
+    ai: {
+      mode: 'live',
+      calls: 12,
+      failures: 1,
+      cacheHits: 4,
+      queued: 0,
+      fallbacks: 2,
+      lastCallAt: '2026-01-01T12:00:00.000Z',
+      lastDurationMs: 9800,
+    },
     ...overrides,
   };
 }

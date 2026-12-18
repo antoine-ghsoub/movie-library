@@ -161,7 +161,16 @@ describe('AdminStatsPage: server', { timeout: PAGE_TEST_TIMEOUT }, () => {
       makeRuntime({
         cgroup: { currentBytes: null, peakBytes: null, limitBytes: null },
         gitSha: 'unknown',
-        ai: { mode: 'fake', calls: 0, failures: 0, cacheHits: 0, queued: 0 },
+        ai: {
+          mode: 'fake',
+          calls: 0,
+          failures: 0,
+          cacheHits: 0,
+          queued: 0,
+          fallbacks: 0,
+          lastCallAt: null,
+          lastDurationMs: null,
+        },
       }),
     );
     await openStats();

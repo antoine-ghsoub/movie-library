@@ -87,11 +87,19 @@ function RuntimeGroups({ runtime }: { runtime: AdminRuntime }) {
       <Group
         title="AI search"
         rows={[
-          ['Mode', ai.mode === 'live' ? 'Live AI endpoint' : 'Local stand-in (no AI endpoint set)'],
+          [
+            'Mode',
+            ai.mode === 'live'
+              ? 'Live AI endpoint'
+              : ai.mode === 'disabled'
+                ? 'Off (no AI endpoint set); searches use the built-in rules'
+                : 'Local stand-in (no AI endpoint set)',
+          ],
           ['Calls since start', formatCount(ai.calls)],
           ['Failed calls', formatCount(ai.failures)],
           ['Answered from cache', formatCount(ai.cacheHits)],
           ['Waiting in the queue', formatCount(ai.queued)],
+          ['Answered by the built-in rules instead', formatCount(ai.fallbacks)],
         ]}
       />
     </div>

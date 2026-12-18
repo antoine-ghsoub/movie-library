@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   MessageSquareText,
   SquarePlus,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import type { Role } from '@/lib/roles';
@@ -36,6 +37,7 @@ export const primaryNav: readonly NavItem[] = [
 
 /** Secondary pages, shown in the user menu (and the mobile menu). */
 export const secondaryNav: readonly NavItem[] = [
+  { to: '/account', label: 'Account', minRole: 'member', icon: UserRound },
   { to: '/about', label: 'About & credits', minRole: null, icon: Info },
 ];
 

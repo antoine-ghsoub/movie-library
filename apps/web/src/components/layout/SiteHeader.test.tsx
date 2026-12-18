@@ -78,7 +78,7 @@ describe('site header', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Browse', 'Watchlist', 'About & credits']);
+    ).toEqual(['Browse', 'Watchlist', 'Account', 'About & credits']);
     expect(within(sheet).getByText('Member')).toBeInTheDocument();
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Watchlist' }));
