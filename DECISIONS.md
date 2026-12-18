@@ -78,18 +78,26 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   request. The lookup costs one indexed query on a single instance.
 - **Cost.** One database read per signed-in request, and a write at most every 5 minutes to keep
   `last_seen_at`. Sessions do not work across instances without a shared store.
+- **Cap.** At most 50 sessions per user; a new sign-in ends the oldest beyond that. The demo
+  accounts are shared by every visitor, and without a cap their sessions would pile up for a week.
 - **More time.** Session listing for users ("sign out my other devices").
 
 ## argon2id with a concurrency cap
 
 - **Decision.** argon2id at the OWASP minimum (19 MiB, 2 iterations, 1 lane), through
-  `@node-rs/argon2`, with a semaphore that allows two hashes at once. Signing in with an unknown
-  e-mail verifies against a dummy hash, so it takes as long as a wrong password.
-- **Why.** Each hash needs 19 MiB. Two at a time fit in 512 MB; an unbounded burst of sign-ins
-  would not. The library ships prebuilt binaries, so the image needs no compiler.
-- **Cost.** Under a burst, sign-ins queue behind each other. The parameters are the minimum, not
-  more.
-- **More time.** Tune the cost on the real hardware and rehash on sign-in when parameters change.
+  `@node-rs/argon2`. A semaphore lets two hashes run at once and at most 16 wait; beyond that,
+  sign-up, sign-in and password change answer 503 with `Retry-After: 2`. Sign-in is limited to 5
+  attempts a minute per IP and e-mail, and to 20 a minute per IP whatever the e-mail. Signing in
+  with an unknown e-mail verifies against a dummy hash, so it takes as long as a wrong password.
+- **Why.** Each hash needs 19 MiB and a CPU core. Two at a time fit in 512 MB and leave the API
+  responsive. The security review showed that the per-e-mail limit alone let one address send 300
+  sign-ins with rotating e-mails, none refused, each one an argon2 verification. The per-IP limit
+  and the bounded queue close that. The library ships prebuilt binaries, so the image needs no
+  compiler.
+- **Cost.** During a flood, real users get 503s too. A waiting hash is not cancelled when its
+  client disconnects. The parameters are the minimum, not more.
+- **More time.** Cancel waiting hashes on disconnect, tune the cost on the real hardware, and
+  rehash on sign-in when the parameters change.
 
 ## CSRF on a plain-HTTP origin
 
@@ -125,7 +133,7 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   and, for validation errors, `errors[]` with dotted field paths.
 - **Why.** One shape for the SPA to map onto form fields, and a request ID that matches the log
   line. Unknown errors become an opaque 500, because their messages can contain SQL or file paths.
-  Unknown query or body keys are a 400, not silently dropped.
+  Unknown query or body keys are a 400, not silently dropped. A UNIQUE violation becomes a 409 and a CHECK violation a 400, so a gap in validation still reaches the client as a client error; the constraint name goes to the log as a warning.
 - **Cost.** Error types are mostly `about:blank`; clients branch on status and `errors[].path`.
 - **More time.** Named problem types for the few errors a client acts on.
 
@@ -150,9 +158,11 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
 
 - **Decision.** After every rating change, the movie's `rating_avg` and `rating_count` are
   recomputed with `AVG` and `COUNT` over that movie's ratings, in the same transaction. Responses
-  round the average to one decimal; the database keeps full precision for sorting and filtering.
+  round the average to one decimal, and the `minRating` filter compares that same rounded value,
+  so a film shown as 7.0 matches "7 and up". `minRating=0` sets no constraint.
 - **Why.** Incremental arithmetic drifts with floating-point error and stays wrong after one missed
-  update. The recompute reads one movie's rows through an index.
+  update. The recompute reads one movie's rows through an index. Filtering on the full-precision
+  mean excluded a film shown as 7.0 (6.96) from "7 and up", which the correctness review found.
 - **Cost.** One extra aggregate query per rating change.
 - **More time.** Nothing at this scale.
 
@@ -186,20 +196,26 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   never leaves the server.
 - **Limits.** One call at a time through an in-process queue with at most 3 waiting and a 10 s
   bound on the wait. 6 calls a minute and 250 a day for the whole server, below the key's own
-  limits; 3 a minute and 20 a day per user (over that, a 429 with `Retry-After`). An upstream 429
-  pauses calls for its `Retry-After`. Successful answers are cached for 24 hours (200 entries), and
-  identical questions in flight share one call. The endpoint gets 60 s and the request is aborted
-  at 70 s.
+  limits. 3 a minute and 20 a day per account, and the same again per client address across all
+  its accounts (an IPv6 client counts by its /64), so registering more accounts from one place buys
+  no more calls. A demo account's quota is kept per address, so one visitor cannot use it up for
+  everyone. Over a quota the caller gets a 429 with `Retry-After`; only answers that came from the
+  model count. An upstream 429 pauses calls for its `Retry-After`. Successful answers are cached
+  for 24 hours (200 entries), and a demo reset clears the cache; identical questions in flight
+  share one call. The endpoint gets 60 s and the request is aborted at 70 s.
 - **Failure.** Any failure answers 200 with a rule-based reading of the sentence,
-  `source: "fallback"` and a notice: `ai_timeout`, `ai_unavailable`, `ai_busy`, `ai_invalid` or
-  `ai_disabled`. Without an endpoint configured, production answers with the fallback and
-  development uses a fake client built on the same rule-based interpreter.
+  `source: "fallback"` and a notice: `ai_timeout`, `ai_unavailable`, `ai_busy` (with
+  `Retry-After`), `ai_invalid` or `ai_disabled`. The rule-based reading keeps years and runtimes
+  inside the bounds `GET /movies` accepts. Without an endpoint configured, production answers with
+  the fallback and development uses a fake client built on the same interpreter.
 - **Prompt injection.** The sentence is escaped and wrapped in `<query>` tags, and the system
   prompt says it is data, not instructions. That reduces the risk but is not trusted: the answer is
-  re-validated with zod (unknown genres dropped, numbers clamped, languages and people looked up in
-  the catalog, text cut to length), and the worst a hostile query can do is produce odd filters.
+  re-validated with zod (unknown genres dropped, numbers clamped to the list's bounds, languages and
+  people looked up in the catalog, keywords with nothing searchable dropped, text cut to length),
+  and the worst a hostile query can do is produce odd filters.
 - **Cost.** Rate limits, quotas and the cache are in memory: they reset on restart and do not work
-  across instances. A call takes several seconds.
+  across instances. Many addresses together can still use up the server's daily budget, and
+  clients behind one NAT share one address budget. A call takes several seconds.
 - **More time.** Store quotas in the database, stream progress to the UI, and record which answers
   users corrected.
 
@@ -223,11 +239,16 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
 ## Demo accounts and the admin password
 
 - **Decision.** The member and editor demo accounts have public passwords: they are in the seed
-  code, the README and on the login page. The admin password is never in the repository or the
-  image. With `ADMIN_PASSWORD` set, the admin uses it, and a restart with a new value applies it
-  and ends the admin's sessions. Without it, a random 24-character password is generated at first
-  start and printed once in the log. `compose.yaml` sets a local-only value and
-  `ADMIN_PASSWORD_PUBLIC=true` so a local reviewer gets a one-click admin login.
+  code, the README and on the login page. The admin password is never in the image. With
+  `ADMIN_PASSWORD` set, the admin uses it, and a restart with a new value applies it and ends the
+  admin's sessions. Without it, a random 24-character password is generated at first start and
+  printed once in the log.
+- **Local review.** `docker compose up` without `ADMIN_PASSWORD` in the shell gives the admin a
+  documented local-only password and sets `ADMIN_PASSWORD_PUBLIC=true`, so the login page offers a
+  one-click admin login. With an `ADMIN_PASSWORD` of your own exported, compose reads the other of
+  two env files (`scripts/compose-env/`) and the flag defaults to `false`: an operator's own
+  password is never published. A CI step checks both cases. The production run command never sets
+  the flag.
 - **Why.** An open admin login on a public HTTP port invites vandalism. The demo accounts cannot
   change their passwords, and admins cannot change their role or disable them, so nobody can lock
   the next reviewer out.
@@ -241,13 +262,18 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   `SameSite=Strict` but not `Secure` (`COOKIE_SECURE=true` adds `Secure`, renames it `__Host-sid`
   and turns on HSTS). The Content-Security-Policy allows scripts only from the app's own origin;
   the theme is set before the first paint by an external `/theme-init.js`, not an inline script.
-  COOP and Origin-Agent-Cluster are not sent, because browsers ignore them on HTTP. The SPA uses no
-  secure-context-only browser API (`crypto.randomUUID`, the clipboard API, service workers). The
-  sign-in and sign-up pages show a permanent notice not to use a real password.
+  Images are allowed only from the app and the two Wikimedia hosts the posters come from
+  (`upload.wikimedia.org`, `thumb.wikimedia.org`), and a poster URL on any other host is refused
+  with a 400: the editor account is public, and a poster on a host of the editor's choosing would
+  log every visitor who opens the page. Every response under `/api` carries
+  `Cache-Control: no-store`. COOP and Origin-Agent-Cluster are not sent, because browsers ignore
+  them on HTTP. The SPA uses no secure-context-only browser API (`crypto.randomUUID`, the clipboard
+  API, service workers). The sign-in and sign-up pages show a permanent notice not to use a real
+  password.
 - **Why.** These are the server's terms, and the app should behave correctly under them rather
   than assume HTTPS.
 - **Cost.** Passwords and session cookies cross the network in clear text. That is acceptable only
-  for demo data, which is all the server holds.
+  for demo data, which is all the server holds. Posters can come only from Wikimedia.
 - **More time.** TLS in front of the app, then `COOKIE_SECURE=true`.
 
 ## Container hardening and resource budgets
@@ -259,28 +285,45 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   128 processes, a read-only root, a 32 MB `/tmp`, all capabilities dropped, `no-new-privileges`,
   an init process and log rotation (3 × 10 MB). The Node heap is capped at 256 MB. Node's HTTP
   server has explicit header, request and keep-alive timeouts, and bodies are limited to 100 kB.
-- **Measured.** In CI on ubuntu-24.04 under those limits: the image is 303 MB uncompressed (budget
-  450 MB), `/ready` answers 200 2.0 s after the container starts, seeding included, and peak memory
-  is 95 MiB (budget 400 MiB). CI fails when a budget is exceeded.
-- **Cost.** linux/amd64 only. The peak-memory figure is measured right after start, not under
-  load.
-- **More time.** A load test in CI with the memory gate after it, and an image scan.
+- **Measured.** In CI on ubuntu-24.04 under those limits, and CI fails when a budget is exceeded:
+
+  | What                    | Measured                                        | Budget           |
+  | ----------------------- | ----------------------------------------------- | ---------------- |
+  | Image, uncompressed     | 303 MB                                          | 450 MB           |
+  | Cold start to `/ready`  | 2.0 s, seeding included                         |                  |
+  | Load, 20 connections    | 585 requests a second for 60 s, no errors       |                  |
+  | Latency under that load | p50 17.6 ms, p95 120 ms, p99 181 ms             | p95 300, p99 500 |
+  | Peak memory             | 91 MiB after start, 122 MiB after the load test | 400 MiB          |
+  | Disk                    | 316 MB: image 303, data 3, logs 10              | 2,000 MB         |
+
+  Data survives a restart and a new container on the same volume, and the seed does not run twice.
+
+- **Cost.** linux/amd64 only. The load test runs on a CI runner, not on the reviewer's server, and
+  with `TRUST_PROXY=true` so that 1,024 simulated clients each stay under the per-IP limit; the
+  production command never trusts that header.
+- **More time.** An image vulnerability scan, and a load test against the real server.
 
 ## CI/CD: build, test, publish, stop
 
-- **Decision.** GitHub Actions runs static checks, the API tests, the web tests and a container job
-  that builds the image and runs it under the production limits. On `main` and on `v*` tags it
-  then publishes to GitHub Container Registry (`sha-…` and `edge` on `main`; semver tags and
-  `latest` on releases) with signed build provenance and an SBOM, logs out, pulls the digest
-  anonymously and runs the same checks against it. A `v*` tag creates a GitHub Release with the
-  exact run command pinned by digest and the previous digest for rollback.
+- **Decision.** GitHub Actions runs static checks (including a lint that every third-party action
+  is pinned to a commit SHA, a check of the compose admin-password rule and a dry run of the
+  release notes), the API tests, the web tests and a container job. The container job builds the
+  image, runs it under the production limits, and runs the container checks, an HTTP smoke test
+  (SPA, probes, security headers, catalog, search, filters, sign-ins, role refusals and an editor
+  write), a load test, the memory and disk checks after it, and a persistence check across a
+  restart and a new container. On `main` and on `v*` tags it then publishes to GitHub Container
+  Registry (`sha-…` and `edge` on `main`; semver tags and `latest` on releases) with signed
+  build provenance and an SBOM, logs out, pulls the digest anonymously and checks it again. A `v*`
+  tag creates a GitHub Release with the exact run command pinned by digest and the previous digest
+  for rollback. A manual workflow, "Verify deployment", runs the smoke test against the live
+  server from a GitHub runner and checks that it reports the expected commit.
 - **Why delivery stops at an image.** I have no SSH to the reviewer's server; its operator runs
   the container. The deliverable is therefore a pinned, tested, verifiable image and one command
   (`scripts/run-command.sh` is the single definition, used by CI and the release notes). Anyone can
   check where an image came from with `gh attestation verify`.
-- **Cost.** A deploy needs a person on the other side. Nothing in CI yet checks that the live
-  server runs the released commit.
-- **More time.** A scheduled job that reads `/health` on the live server and compares `gitSha`.
+- **Cost.** A deploy needs a person on the other side. The check of the live server is run by
+  hand, not on a schedule.
+- **More time.** Run the deployment check on a schedule and alert when `gitSha` differs.
 
 ## Testing strategy
 
@@ -288,20 +331,22 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
   mapping, policies, AI output normaliser, queue, quotas, cache, config schema). API integration
   tests boot the real app on a real temporary SQLite file and call it over HTTP; the database is
   never mocked, and services take `now` as a parameter instead of faking timers. They cover the
-  authorisation matrix, auth and revocation, CSRF, cookies, rate limits, pagination walks per sort,
-  search with hostile input, query plans, rating aggregates, reviews and moderation, every AI
-  fallback against a local stub of the endpoint, the key never reaching the logs, the seeder and
-  the platform layer. The web app has component tests with Testing Library, MSW (unknown requests
-  fail the test) and axe. The seed builder has `node:test` unit tests. CI checks the container
-  itself and runs an HTTP smoke test against it.
+  authorisation matrix, auth and revocation, CSRF, cookies, rate limits, the hashing queue,
+  pagination walks per sort, search with hostile input, query plans, rating aggregates, reviews and
+  moderation, every AI fallback against a local stub of the endpoint, the key never reaching the
+  logs, the seeder and the platform layer. The web app has component tests with Testing Library,
+  MSW (unknown requests fail the test) and axe. The seed builder has `node:test` unit tests. CI
+  checks the container itself, runs an HTTP smoke test, a load test and a persistence check against
+  it.
+- **End to end.** A Playwright suite in `e2e/` runs the real built app in a browser, with a stand-in
+  for the AI endpoint (see `e2e/README.md`). It runs locally and is not yet a CI job.
 - **Where tests caught real bugs.** Several fixes have a test that fails without them: relevance
   pagination after an insert, `updated_at` untouched by ratings, the title-sort query plan, the
   4,000-character review limit with emoji.
-- **What is not tested yet.** No end-to-end browser tests against the container, no load test, no
-  bundle-size gate in CI, and the smoke test covers only `/health`, `/ready` and `/docs`.
-- **More time.** Playwright journeys for each role against the real container, run at a non-
-  localhost address (browsers treat `localhost` as a secure context, which the server is not); a
-  load test with the memory gate after it.
+- **What is not tested yet.** No end-to-end run in CI, no bundle-size gate in CI, and no load test
+  against the real server.
+- **More time.** The Playwright journeys in CI against the built image, run at a non-localhost
+  address (browsers treat `localhost` as a secure context, which the server is not).
 
 ## Pinned versions
 
@@ -317,12 +362,17 @@ the mechanics are in [docs/architecture.md](docs/architecture.md).
 - **One instance.** SQLite, sessions, rate limits, AI quotas and the AI cache all assume one
   process. A second replica would need Postgres and a shared store for the counters.
 - **In-memory counters.** HTTP rate limits and AI quotas reset on restart.
+- **Per-address budgets.** Clients behind one NAT share one sign-in limit and one AI budget, and
+  many addresses together can still use up the server's daily AI budget.
 - **ASCII-only case folding in places.** SQLite's `NOCASE` and `LIKE` fold ASCII letters only.
   This affects the title sort order, the language filter, the people picker and the reuse of an
-  existing person by name in the film form (`Émile` and `émile` are different people there). Full-
-  text search is not affected: its tokenizer folds case and accents for all of Unicode.
+  existing person by name in the film form (`Émile` and `émile` are different people there).
+  Full-text search is not affected: its tokenizer folds case and accents for all of Unicode.
 - **Open registration.** Anyone can create a member account, within 3 per hour per IP address and
-  1,000 in total. `REGISTRATION_ENABLED=false` closes it.
+  1,000 in total. `REGISTRATION_ENABLED=false` closes it. Signing up with an address that is
+  already registered answers 409, which tells the caller the address has an account; without
+  e-mail there is no "check your inbox" answer that would hide it, and the hourly limit bounds the
+  probing.
 - **No e-mail.** No address verification and no password reset. A member who forgets a password
   needs a new account; the admin password is reset through `ADMIN_PASSWORD`.
 - **Posters.** Hotlinked from Wikimedia, which does not promise stable URLs.
@@ -378,31 +428,42 @@ deployment over SSH. All five are in the code.
 
 ## Where AI output was wrong or rejected
 
-| Where              | What the AI produced                                                                                        | What was wrong                                                                                                                                                                | What replaced it                                                                 |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Planning           | Authentication as a JWT access token with a rotating refresh token, and a `JWT_SECRET` variable             | A signing secret cannot ship in the image, and one generated at start dies with the container                                                                                 | Opaque server-side sessions that need no secret and revoke instantly             |
-| Planning           | Directors and cast stored as JSON columns                                                                   | Relational data in a backend-focused project, and no way to filter by director or offer a people picker                                                                       | `people` and `movie_credits` tables                                              |
-| Planning           | "Latest" versions: pnpm 12, TypeScript 7.1, ESLint 10, React Router 8, jsdom 31, a Prisma release candidate | Outside the peer and engine ranges of the tools around them; pnpm 11+ does not start with Node 22's corepack                                                                  | Versions checked with `npm view` against peer and engine ranges, then pinned     |
-| Seed brief         | The coordinator told the builder to shortlist the 1,500 most popular films                                  | The brief was wrong: the shortlist held about 105 films without English and 5 documentaries, too few for the quotas                                                           | Selection over the whole pool of about 4,460 films                               |
-| Seed               | A genre table that matched Wikidata labels by substring                                                     | "ghost film" made Coco and Twilight horror films; "live action" became Action; biopics became History                                                                         | A reviewed mapping with unit tests; subject labels no longer imply a genre       |
-| Seed               | An adult-content filter that excluded "erotic film" and "sexploitation film"                                | It dropped 41 mainstream films, among them Deadpool, Blue Velvet and Eyes Wide Shut                                                                                           | Only explicit pornography labels are excluded                                    |
-| Seed               | Request pacing taken from the earlier probe                                                                 | Wikidata and Wikipedia answered 429 with `Retry-After: 120`                                                                                                                   | Slower pacing, and each pause at least as long as the previous request took      |
-| Password hashing   | `Algorithm.Argon2id` from `@node-rs/argon2`                                                                 | An ambient const enum: a type error under `isolatedModules`, and `undefined` at runtime with SWC                                                                              | The literal value, and a test that pins argon2id                                 |
-| Migrations         | drizzle-kit's generated CHECK constraints                                                                   | Table-qualified column names, which break when SQLite rebuilds a table under a temporary name                                                                                 | CHECKs with bare column names, migrations regenerated                            |
-| Sessions           | `last_seen_at` as a correlated subquery in the column list                                                  | Drizzle left the column names unqualified, so `users.id` silently meant `sessions.id`                                                                                         | A left join on an aggregate; a test had caught it                                |
-| Authorisation test | A matrix test derived only from the OpenAPI `x-access` extension, as the coordinator briefed                | A tautology: the guard and `x-access` come from the same decorator, so making an admin route public would have stayed green                                                   | The worker added an access table written by hand; the test checks both           |
-| Reviews            | class-validator `@Length` for the 4,000-character limit                                                     | It counts an emoji with a variation selector as one character where SQLite's `length()` counts two code points, so 2,001 of them passed validation and hit the CHECK as a 500 | A code-point validator, with a test                                              |
-| Ratings            | A rating update through Drizzle                                                                             | Drizzle's `$onUpdate` stamped the movie's `updated_at` on every rating; the test factory had the same bug                                                                     | The update sets `updated_at` to itself; a test fails if that is removed          |
-| Seed               | Critic accounts with `!` as an unusable password hash                                                       | argon2's `verify()` throws on a string that is not a PHC hash, so a sign-in attempt would have been a 500                                                                     | The hash of a random secret that is thrown away                                  |
-| Catalog            | A relevance cursor that stored the bm25 score                                                               | Any insert shifts every score, so rows were skipped mid-walk                                                                                                                  | The cursor re-anchors on the cursor row's current score; a test fails without it |
-| Catalog            | Title sort with `COLLATE NOCASE` on the column side of the keyset comparison                                | The next page did not seek the title index                                                                                                                                    | The collation moved to the bound value; an `EXPLAIN QUERY PLAN` test locks it    |
-| Catalog            | Lists and details returned averages such as 8.285714                                                        | Two workers each assumed the other would round; no test covered the list DTO                                                                                                  | Found in a smoke run against the real app; rounding plus a test                  |
-| Web client         | openapi-fetch captured `fetch` when the client was created, before the mock server started                  | The "unknown requests fail the test" check had been passing for the wrong reason (connection refused, not the mock)                                                           | The client calls `fetch` through a wrapper                                       |
+Two independent review agents, one for security and one for correctness, were run against the
+integrated backend before release. The security review reported 1 high, 1 medium and 6 low
+findings; the correctness review 1 high, 2 medium and 7 low. Each finding was either fixed with a
+test or recorded as an accepted trade-off (the registration 409 and the per-address budgets in
+[Known limitations](#known-limitations) are two of those). The four rows marked "review" below come
+from them.
 
-Smaller cases of the same kinds: an MSW option renamed in its new major version (the type checker
-caught it), a duration parser that read "I am" as one minute, an Express HTML 404 for non-API
-paths found only in a manual run, a `pnpm deploy` flag that failed offline in CI, and a gap
-between two briefs that would have let someone register `admin@demo.local` before the first seed.
+| Where              | What the AI produced                                                                                        | What was wrong                                                                                                                                                                | What replaced it                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Planning           | Authentication as a JWT access token with a rotating refresh token, and a `JWT_SECRET` variable             | A signing secret cannot ship in the image, and one generated at start dies with the container                                                                                 | Opaque server-side sessions that need no secret and revoke instantly                                                                    |
+| Planning           | Directors and cast stored as JSON columns                                                                   | Relational data in a backend-focused project, and no way to filter by director or offer a people picker                                                                       | `people` and `movie_credits` tables                                                                                                     |
+| Planning           | "Latest" versions: pnpm 12, TypeScript 7.1, ESLint 10, React Router 8, jsdom 31, a Prisma release candidate | Outside the peer and engine ranges of the tools around them; pnpm 11+ does not start with Node 22's corepack                                                                  | Versions checked with `npm view` against peer and engine ranges, then pinned                                                            |
+| Seed brief         | The coordinator told the builder to shortlist the 1,500 most popular films                                  | The brief was wrong: the shortlist held about 105 films without English and 5 documentaries, too few for the quotas                                                           | Selection over the whole pool of about 4,460 films                                                                                      |
+| Seed               | A genre table that matched Wikidata labels by substring                                                     | "ghost film" made Coco and Twilight horror films; "live action" became Action; biopics became History                                                                         | A reviewed mapping with unit tests; subject labels no longer imply a genre                                                              |
+| Seed               | An adult-content filter that excluded "erotic film" and "sexploitation film"                                | It dropped 41 mainstream films, among them Deadpool, Blue Velvet and Eyes Wide Shut                                                                                           | Only explicit pornography labels are excluded                                                                                           |
+| Password hashing   | `Algorithm.Argon2id` from `@node-rs/argon2`                                                                 | An ambient const enum: a type error under `isolatedModules`, and `undefined` at runtime with SWC                                                                              | The literal value, and a test that pins argon2id                                                                                        |
+| Sessions           | `last_seen_at` as a correlated subquery in the column list                                                  | Drizzle left the column names unqualified, so `users.id` silently meant `sessions.id`                                                                                         | A left join on an aggregate; a test had caught it                                                                                       |
+| Authorisation test | A matrix test derived only from the OpenAPI `x-access` extension, as the coordinator briefed                | A tautology: the guard and `x-access` come from the same decorator, so making an admin route public would have stayed green                                                   | The worker added an access table written by hand; the test checks both                                                                  |
+| Reviews            | class-validator `@Length` for the 4,000-character limit                                                     | It counts an emoji with a variation selector as one character where SQLite's `length()` counts two code points, so 2,001 of them passed validation and hit the CHECK as a 500 | A code-point validator with a test; the correctness review later found the same bug on other fields, and every CHECKed text now uses it |
+| Ratings            | A rating update through Drizzle                                                                             | Drizzle's `$onUpdate` stamped the movie's `updated_at` on every rating; the test factory had the same bug                                                                     | The update sets `updated_at` to itself; a test fails if that is removed                                                                 |
+| Catalog            | A relevance cursor that stored the bm25 score                                                               | Any insert shifts every score, so rows were skipped mid-walk                                                                                                                  | The cursor re-anchors on the cursor row's current score; a test fails without it                                                        |
+| Catalog            | Lists and details returned averages such as 8.285714                                                        | Two workers each assumed the other would round; no test covered the list DTO                                                                                                  | Found in a smoke run against the real app; rounding plus a test                                                                         |
+| Web client         | openapi-fetch captured `fetch` when the client was created, before the mock server started                  | The "unknown requests fail the test" check had been passing for the wrong reason (connection refused, not the mock)                                                           | The client calls `fetch` through a wrapper                                                                                              |
+| Sign-in (review)   | The login limit keyed by IP and e-mail, as the coordinator briefed                                          | The security reviewer sent 300 sign-ins with rotating e-mails from one address and none was refused; each one cost an argon2 verification                                     | A second limit of 20 a minute per IP and a bounded hashing queue that answers 503                                                       |
+| Posters (review)   | Any `https` poster URL, and a CSP that allowed images from any `https` host                                 | With the public editor account, anyone could plant an image that logs every visitor who opens the film                                                                        | An allow-list of the two Wikimedia hosts, shared by the DTO and the CSP                                                                 |
+| Catalog (review)   | `minRating` compared against the full-precision average                                                     | The UI shows one decimal, so a film shown as 7.0 (6.96) was left out of "7 and up"                                                                                            | The filter compares the rounded value, and 0 means no constraint                                                                        |
+| AI search (review) | A 24-hour answer cache, and a demo reset in another module                                                  | The cache survived a reset and could answer with ids of people the reset had removed                                                                                          | A demo reset clears the cache; found at the seam between two workers' modules                                                           |
+
+Smaller cases of the same kinds: drizzle-kit wrote table-qualified CHECK constraints that break
+SQLite table rebuilds; critic accounts with `!` as a password hash would have made a sign-in
+attempt a 500; the title-sort collation sat on the column side and missed the index; seed request
+pacing had to slow down after real 429s with `Retry-After: 120`; an MSW option was renamed in its
+new major version (the type checker caught it); a duration parser read "I am" as one minute; an
+Express HTML 404 for non-API paths was found only in a manual run; a `pnpm deploy` flag failed
+offline in CI; and a gap between two briefs would have let someone register `admin@demo.local`
+before the first seed.
 
 ## What this workflow is good and bad at
 
