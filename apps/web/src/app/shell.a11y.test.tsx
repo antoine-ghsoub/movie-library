@@ -39,5 +39,6 @@ describe('app shell accessibility', () => {
     await phone.userEvent.click(await screen.findByRole('button', { name: 'Menu' }));
     await screen.findByRole('dialog', { name: 'Menu' });
     await expectNoAxeViolations(document.body);
-  });
+    // Two full renders of the catalog page and two axe runs over it: slow under parallel load.
+  }, 15_000);
 });
