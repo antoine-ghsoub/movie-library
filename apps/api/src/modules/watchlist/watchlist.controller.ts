@@ -1,15 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
-import {
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  NotImplementedException,
-  Param,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, HttpStatus, Param, Put, Query } from '@nestjs/common';
 import { ApiNoContentResponse, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser, Roles } from '../../common/auth/access.decorators.js';
 import type { AuthUser } from '../../common/auth/auth-user.js';
@@ -17,17 +6,20 @@ import { ApiProblems } from '../../common/http/api-problems.decorator.js';
 import { ParseIdPipe } from '../../common/http/parse-id.pipe.js';
 import { PageQueryDto } from '../../common/pagination/page.js';
 import { MovieSummaryPage } from '../movies/dto/movie.dto.js';
+import { WatchlistService } from './watchlist.service.js';
 
 @ApiTags('watchlist')
 @Controller('me/watchlist')
 export class WatchlistController {
+  constructor(private readonly watchlist: WatchlistService) {}
+
   @Get()
   @Roles('member')
   @ApiOperation({ summary: 'My watchlist, most recently added first' })
   @ApiOkResponse({ type: MovieSummaryPage })
   @ApiProblems(400)
   listWatchlist(@Query() query: PageQueryDto, @CurrentUser() user: AuthUser): MovieSummaryPage {
-    throw new NotImplementedException();
+    return this.watchlist.list(query, user);
   }
 
   @Put(':movieId')
@@ -40,7 +32,7 @@ export class WatchlistController {
     @Param('movieId', ParseIdPipe) movieId: number,
     @CurrentUser() user: AuthUser,
   ): void {
-    throw new NotImplementedException();
+    this.watchlist.add(user, movieId);
   }
 
   @Delete(':movieId')
@@ -53,6 +45,6 @@ export class WatchlistController {
     @Param('movieId', ParseIdPipe) movieId: number,
     @CurrentUser() user: AuthUser,
   ): void {
-    throw new NotImplementedException();
+    this.watchlist.remove(user, movieId);
   }
 }
