@@ -1,6 +1,6 @@
 // Runs before every web test file (see `test.setupFiles` in vite.config.ts).
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { toast } from 'sonner';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { installBrowserApiStubs } from './mocks/browser-apis';
@@ -10,6 +10,11 @@ import {
 } from './mocks/intersection-observer';
 import { installMatchMedia, resetMediaFeatures } from './mocks/match-media';
 import { server } from './server';
+
+// Pages are lazy route chunks: the first visit in a test file loads and transforms their
+// modules, which can outlast Testing Library's default 1 s wait (findBy, waitFor) when the API
+// and web suites run at the same time, as in `pnpm verify`.
+configure({ asyncUtilTimeout: 3000 });
 
 installMatchMedia();
 installIntersectionObserver();
