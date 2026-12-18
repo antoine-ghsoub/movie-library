@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
 import {
   Body,
   Controller,
@@ -6,7 +5,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   Patch,
   Post,
@@ -27,10 +25,13 @@ import { RequestId } from '../../common/http/request-id.js';
 import { MovieListQueryDto } from './dto/movie-filters.dto.js';
 import { CreateMovieDto, UpdateMovieDto } from './dto/movie-input.dto.js';
 import { MovieDetailDto, MovieSummaryPage } from './dto/movie.dto.js';
+import { MoviesService } from './movies.service.js';
 
 @ApiTags('movies')
 @Controller('movies')
 export class MoviesController {
+  constructor(private readonly movies: MoviesService) {}
+
   @Get()
   @Public()
   @ApiOperation({
@@ -43,7 +44,7 @@ export class MoviesController {
     @Query() query: MovieListQueryDto,
     @CurrentUser() user: AuthUser | null,
   ): MovieSummaryPage {
-    throw new NotImplementedException();
+    return this.movies.list(query, user);
   }
 
   @Get(':id')
@@ -58,7 +59,7 @@ export class MoviesController {
     @Param('id', ParseIdPipe) id: number,
     @CurrentUser() user: AuthUser | null,
   ): MovieDetailDto {
-    throw new NotImplementedException();
+    return this.movies.detail(id, user);
   }
 
   @Post()
@@ -71,7 +72,7 @@ export class MoviesController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): MovieDetailDto {
-    throw new NotImplementedException();
+    return this.movies.create(body, user, requestId);
   }
 
   @Patch(':id')
@@ -85,7 +86,7 @@ export class MoviesController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): MovieDetailDto {
-    throw new NotImplementedException();
+    return this.movies.update(id, body, user, requestId);
   }
 
   @Delete(':id')
@@ -99,7 +100,7 @@ export class MoviesController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): void {
-    throw new NotImplementedException();
+    this.movies.remove(id, user, requestId);
   }
 
   @Post(':id/restore')
@@ -113,6 +114,6 @@ export class MoviesController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): MovieDetailDto {
-    throw new NotImplementedException();
+    return this.movies.restore(id, user, requestId);
   }
 }
