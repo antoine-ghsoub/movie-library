@@ -76,7 +76,13 @@ describe('field pickers', () => {
   });
 
   test('pickRuntime takes the lowest value in minutes and converts hours', () => {
-    assert.equal(pickRuntime([{ amount: 194, unit: 'Q7727' }, { amount: 187, unit: 'Q7727' }]), 187);
+    assert.equal(
+      pickRuntime([
+        { amount: 194, unit: 'Q7727' },
+        { amount: 187, unit: 'Q7727' },
+      ]),
+      187,
+    );
     assert.equal(pickRuntime([{ amount: 2, unit: 'Q25235' }]), 120);
     assert.equal(pickRuntime([{ amount: 3, unit: 'Q11573' }]), null, 'unknown units are ignored');
     assert.equal(pickRuntime([]), null);
@@ -103,9 +109,15 @@ describe('exclusionReason', () => {
 
   test('rejects short films, serials and adult films', () => {
     assert.match(exclusionReason(facts({ class: new Map([['Q24862', 'short film']]) })), /feature/);
-    assert.match(exclusionReason(facts({ class: new Map([['Q1259759', 'film serial']]) })), /feature/);
+    assert.match(
+      exclusionReason(facts({ class: new Map([['Q1259759', 'film serial']]) })),
+      /feature/,
+    );
     assert.match(exclusionReason(facts({ durations: [{ amount: 20, unit: 'Q7727' }] })), /runtime/);
-    assert.equal(exclusionReason(facts({ genre: new Map([['Q185529', 'pornographic film']]) })), 'adult content');
+    assert.equal(
+      exclusionReason(facts({ genre: new Map([['Q185529', 'pornographic film']]) })),
+      'adult content',
+    );
   });
 
   test('does not mistake "serial killer film" for a film serial', () => {
@@ -113,15 +125,28 @@ describe('exclusionReason', () => {
   });
 
   test('keeps mainstream films that Wikidata tags as erotic', () => {
-    const genre = new Map([['Q1', 'erotic film'], ['Q2', 'erotic thriller'], ['Q3', 'sexploitation film']]);
+    const genre = new Map([
+      ['Q1', 'erotic film'],
+      ['Q2', 'erotic thriller'],
+      ['Q3', 'sexploitation film'],
+    ]);
     assert.equal(exclusionReason(facts({ genre })), null);
-    assert.equal(exclusionReason(facts({ genre: new Map([['Q4', 'softcore pornography']]) })), 'adult content');
+    assert.equal(
+      exclusionReason(facts({ genre: new Map([['Q4', 'softcore pornography']]) })),
+      'adult content',
+    );
   });
 
   test('drops Nazi-state propaganda but keeps other propaganda films', () => {
     const genre = new Map([['Q1', 'propaganda film']]);
-    assert.equal(exclusionReason(facts({ genre, country: new Map([['Q7318', 'Nazi Germany']]) })), 'Nazi propaganda');
-    assert.equal(exclusionReason(facts({ genre, country: new Map([['Q15180', 'Soviet Union']]) })), null);
+    assert.equal(
+      exclusionReason(facts({ genre, country: new Map([['Q7318', 'Nazi Germany']]) })),
+      'Nazi propaganda',
+    );
+    assert.equal(
+      exclusionReason(facts({ genre, country: new Map([['Q15180', 'Soviet Union']]) })),
+      null,
+    );
   });
 });
 
@@ -133,7 +158,10 @@ describe('overview', () => {
   test('removes the empty brackets left behind by pronunciation templates', () => {
     assert.equal(makeOverview('Ben-Hur () is a 1959 film.'), 'Ben-Hur is a 1959 film.');
     assert.equal(makeOverview('Amélie ( ; French: x) is a film.'), 'Amélie (French: x) is a film.');
-    assert.equal(makeOverview("Sholay (Hindustani: [ˈɕoːleː] , transl. 'Embers')"), "Sholay (Hindustani: [ˈɕoːleː], transl. 'Embers')");
+    assert.equal(
+      makeOverview("Sholay (Hindustani: [ˈɕoːleː] , transl. 'Embers')"),
+      "Sholay (Hindustani: [ˈɕoːleː], transl. 'Embers')",
+    );
   });
 
   test('truncateAtSentence cuts after the last full sentence that fits', () => {
@@ -156,7 +184,8 @@ describe('pickPoster', () => {
   test('uses the original of a non-free poster, without the tracking query string', () => {
     const page = {
       original: {
-        source: 'https://upload.wikimedia.org/wikipedia/en/1/18/Titanic.png?utm_source=en.wikipedia.org',
+        source:
+          'https://upload.wikimedia.org/wikipedia/en/1/18/Titanic.png?utm_source=en.wikipedia.org',
         width: 259,
         height: 386,
       },
@@ -171,8 +200,15 @@ describe('pickPoster', () => {
 
   test('links a large free poster through a 500 px thumbnail', () => {
     const page = {
-      original: { source: 'https://upload.wikimedia.org/wikipedia/commons/8/85/P.jpg?utm=x', width: 3541, height: 5000 },
-      thumbnail: { source: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/P.jpg/354px-P.jpg?utm=x', width: 354 },
+      original: {
+        source: 'https://upload.wikimedia.org/wikipedia/commons/8/85/P.jpg?utm=x',
+        width: 3541,
+        height: 5000,
+      },
+      thumbnail: {
+        source: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/P.jpg/354px-P.jpg?utm=x',
+        width: 354,
+      },
     };
     assert.deepEqual(pickPoster(page), {
       url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/P.jpg/500px-P.jpg',
@@ -189,7 +225,10 @@ describe('pickPoster', () => {
 
 describe('wikipediaUrl', () => {
   test('encodes like MediaWiki', () => {
-    assert.equal(wikipediaUrl('Titanic (1997 film)'), 'https://en.wikipedia.org/wiki/Titanic_(1997_film)');
+    assert.equal(
+      wikipediaUrl('Titanic (1997 film)'),
+      'https://en.wikipedia.org/wiki/Titanic_(1997_film)',
+    );
     assert.equal(wikipediaUrl('Amélie'), 'https://en.wikipedia.org/wiki/Am%C3%A9lie');
     assert.equal(wikipediaUrl('Face/Off'), 'https://en.wikipedia.org/wiki/Face/Off');
     assert.equal(wikipediaUrl('What?'), 'https://en.wikipedia.org/wiki/What%3F');
@@ -200,9 +239,14 @@ describe('claims', () => {
   const statement = (id, rank = 'normal') => ({ rank, mainsnak: { datavalue: { value: { id } } } });
 
   test('castIds keeps billing order, skips deprecated statements and caps the list', () => {
-    const claims = { P161: [statement('Q1'), statement('Q2', 'deprecated'), statement('Q3'), statement('Q1')] };
+    const claims = {
+      P161: [statement('Q1'), statement('Q2', 'deprecated'), statement('Q3'), statement('Q1')],
+    };
     assert.deepEqual(castIds(claims), ['Q1', 'Q3']);
-    assert.deepEqual(castIds({ P161: Array.from({ length: 12 }, (_, i) => statement(`Q${i + 1}`)) }).length, 8);
+    assert.deepEqual(
+      castIds({ P161: Array.from({ length: 12 }, (_, i) => statement(`Q${i + 1}`)) }).length,
+      8,
+    );
   });
 
   test('castIds falls back to voice actors', () => {
@@ -241,7 +285,11 @@ describe('claims', () => {
       ['Q13', 'Q12', 'Q11'],
     );
     assert.deepEqual(record.languages, ['French', 'English']);
-    assert.deepEqual(record.cast, [{ id: 'Q98', name: 'Known Actor' }], 'people without a label are left out');
+    assert.deepEqual(
+      record.cast,
+      [{ id: 'Q98', name: 'Known Actor' }],
+      'people without a label are left out',
+    );
     assert.deepEqual(Object.keys(record).slice(0, 3), ['id', 'imdbId', 'title']);
   });
 });

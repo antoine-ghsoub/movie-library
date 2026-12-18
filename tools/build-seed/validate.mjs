@@ -11,7 +11,14 @@ import {
   STANDARD_THUMB_WIDTHS,
   compareQids,
 } from './normalize.mjs';
-import { MAX_ENGLISH_SHARE, MAX_FILMS_PER_DIRECTOR, MIN_COUNT, MIN_FILMS_PER_GENRE, MIN_YEAR, isEnglish } from './select.mjs';
+import {
+  MAX_ENGLISH_SHARE,
+  MAX_FILMS_PER_DIRECTOR,
+  MIN_COUNT,
+  MIN_FILMS_PER_GENRE,
+  MIN_YEAR,
+  isEnglish,
+} from './select.mjs';
 
 export const RECORD_KEYS = [
   'id',
@@ -40,7 +47,8 @@ const POSTER_URL = /^https:\/\/(upload|thumb)\.wikimedia\.org\/wikipedia\/(en|co
 const isPositiveInteger = (value) => Number.isInteger(value) && value > 0;
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
 const sameKeys = (object, keys) => JSON.stringify(Object.keys(object)) === JSON.stringify(keys);
-const isPerson = (value) => /^Q\d+$/.test(value?.id) && isNonEmptyString(value?.name) && sameKeys(value, ['id', 'name']);
+const isPerson = (value) =>
+  /^Q\d+$/.test(value?.id) && isNonEmptyString(value?.name) && sameKeys(value, ['id', 'name']);
 const isUnique = (values) => new Set(values).size === values.length;
 
 function posterProblems(poster) {
@@ -48,10 +56,13 @@ function posterProblems(poster) {
   const problems = [];
   if (!sameKeys(poster, POSTER_KEYS)) problems.push('poster keys out of order');
   if (!POSTER_URL.test(poster.url ?? '')) problems.push('poster URL is not a Wikimedia upload URL');
-  if (!isPositiveInteger(poster.width) || !isPositiveInteger(poster.height)) problems.push('poster size missing');
-  else if (poster.height < poster.width * MIN_POSTER_ASPECT) problems.push('poster is not portrait (banner or still)');
+  if (!isPositiveInteger(poster.width) || !isPositiveInteger(poster.height))
+    problems.push('poster size missing');
+  else if (poster.height < poster.width * MIN_POSTER_ASPECT)
+    problems.push('poster is not portrait (banner or still)');
   const isCommons = poster.url?.includes('/wikipedia/commons/');
-  if (poster.license !== (isCommons ? 'free' : 'non-free')) problems.push('poster license does not match its host');
+  if (poster.license !== (isCommons ? 'free' : 'non-free'))
+    problems.push('poster license does not match its host');
   if (poster.url?.includes('/thumb/') && !STANDARD_THUMB_WIDTHS.includes(poster.width)) {
     problems.push('poster thumbnail width is not a standard step');
   }
@@ -75,7 +86,8 @@ export function validateMovie(movie, { maxYear = new Date().getUTCFullYear() } =
   fail(!isNonEmptyString(movie.title), 'no title');
   fail(!Number.isInteger(movie.year) || movie.year < 1888 || movie.year > maxYear, 'no valid year');
   fail(
-    movie.runtimeMinutes !== null && !(Number.isInteger(movie.runtimeMinutes) && movie.runtimeMinutes >= MIN_FEATURE_MINUTES),
+    movie.runtimeMinutes !== null &&
+      !(Number.isInteger(movie.runtimeMinutes) && movie.runtimeMinutes >= MIN_FEATURE_MINUTES),
     'bad runtime',
   );
 
@@ -83,7 +95,10 @@ export function validateMovie(movie, { maxYear = new Date().getUTCFullYear() } =
   fail(directors.length === 0, 'no director');
   fail(directors.length > MAX_DIRECTORS || !directors.every(isPerson), 'bad directors');
   const cast = movie.cast ?? [];
-  fail(cast.length > MAX_CAST || !cast.every(isPerson) || !isUnique(cast.map((person) => person.id)), 'bad cast');
+  fail(
+    cast.length > MAX_CAST || !cast.every(isPerson) || !isUnique(cast.map((person) => person.id)),
+    'bad cast',
+  );
 
   const genres = movie.genres ?? [];
   fail(genres.length === 0, 'no mapped genre');
@@ -97,7 +112,10 @@ export function validateMovie(movie, { maxYear = new Date().getUTCFullYear() } =
 
   for (const key of ['languages', 'countries']) {
     const values = movie[key];
-    fail(!Array.isArray(values) || !values.every(isNonEmptyString) || !isUnique(values), `bad ${key}`);
+    fail(
+      !Array.isArray(values) || !values.every(isNonEmptyString) || !isUnique(values),
+      `bad ${key}`,
+    );
   }
 
   const overview = movie.overview ?? '';
@@ -105,14 +123,18 @@ export function validateMovie(movie, { maxYear = new Date().getUTCFullYear() } =
   fail(overview.length > MAX_OVERVIEW_LENGTH, 'overview too long');
 
   problems.push(...posterProblems(movie.poster));
-  fail(!/^https:\/\/en\.wikipedia\.org\/wiki\/\S+$/.test(movie.wikipediaUrl ?? ''), 'no Wikipedia URL');
+  fail(
+    !/^https:\/\/en\.wikipedia\.org\/wiki\/\S+$/.test(movie.wikipediaUrl ?? ''),
+    'no Wikipedia URL',
+  );
   fail(!Number.isInteger(movie.sitelinks) || movie.sitelinks < MIN_SITELINKS, 'bad sitelinks');
   return problems;
 }
 
 export function countBy(items, keysOf) {
   const counts = new Map();
-  for (const item of items) for (const key of keysOf(item)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  for (const item of items)
+    for (const key of keysOf(item)) counts.set(key, (counts.get(key) ?? 0) + 1);
   return counts;
 }
 
@@ -127,32 +149,45 @@ export function validateSnapshot(snapshot) {
 
   if (!sameKeys(snapshot, ['meta', 'movies'])) problems.push('top-level keys must be meta, movies');
   if (!sameKeys(meta, META_KEYS)) problems.push(`meta keys must be ${META_KEYS.join(', ')}`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.generatedAt)) problems.push('meta.generatedAt must be YYYY-MM-DD');
-  if (meta.count !== movies.length) problems.push(`meta.count is ${meta.count} but there are ${movies.length} movies`);
-  if (JSON.stringify(meta.genres) !== JSON.stringify(GENRES)) problems.push('meta.genres differs from the genre list');
-  if (movies.length < MIN_COUNT) problems.push(`only ${movies.length} movies (minimum ${MIN_COUNT})`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(meta.generatedAt))
+    problems.push('meta.generatedAt must be YYYY-MM-DD');
+  if (meta.count !== movies.length)
+    problems.push(`meta.count is ${meta.count} but there are ${movies.length} movies`);
+  if (JSON.stringify(meta.genres) !== JSON.stringify(GENRES))
+    problems.push('meta.genres differs from the genre list');
+  if (movies.length < MIN_COUNT)
+    problems.push(`only ${movies.length} movies (minimum ${MIN_COUNT})`);
 
   const maxYear = Number(meta.generatedAt.slice(0, 4));
   for (const movie of movies) {
-    for (const problem of validateMovie(movie, { maxYear })) problems.push(`${movie.id} ${movie.title}: ${problem}`);
-    if (movie.year < MIN_YEAR) problems.push(`${movie.id} ${movie.title}: released before ${MIN_YEAR}`);
+    for (const problem of validateMovie(movie, { maxYear }))
+      problems.push(`${movie.id} ${movie.title}: ${problem}`);
+    if (movie.year < MIN_YEAR)
+      problems.push(`${movie.id} ${movie.title}: released before ${MIN_YEAR}`);
   }
 
   const ids = movies.map((movie) => movie.id);
   if (!isUnique(ids)) problems.push('duplicate ids');
-  if (ids.join() !== [...ids].sort(compareQids).join()) problems.push('movies are not sorted by numeric QID');
+  if (ids.join() !== [...ids].sort(compareQids).join())
+    problems.push('movies are not sorted by numeric QID');
 
   const englishShare = movies.filter(isEnglish).length / movies.length;
   if (englishShare > MAX_ENGLISH_SHARE) {
-    problems.push(`English-language share ${(englishShare * 100).toFixed(1)}% is above ${MAX_ENGLISH_SHARE * 100}%`);
+    problems.push(
+      `English-language share ${(englishShare * 100).toFixed(1)}% is above ${MAX_ENGLISH_SHARE * 100}%`,
+    );
   }
-  for (const [director, count] of countBy(movies, (movie) => movie.directors.map((d) => `${d.id} ${d.name}`))) {
-    if (count > MAX_FILMS_PER_DIRECTOR) problems.push(`${director} directs ${count} films (max ${MAX_FILMS_PER_DIRECTOR})`);
+  for (const [director, count] of countBy(movies, (movie) =>
+    movie.directors.map((d) => `${d.id} ${d.name}`),
+  )) {
+    if (count > MAX_FILMS_PER_DIRECTOR)
+      problems.push(`${director} directs ${count} films (max ${MAX_FILMS_PER_DIRECTOR})`);
   }
   const perGenre = countBy(movies, (movie) => movie.genres);
   for (const genre of GENRES) {
     const count = perGenre.get(genre) ?? 0;
-    if (count < MIN_FILMS_PER_GENRE) problems.push(`genre ${genre} has ${count} films (min ${MIN_FILMS_PER_GENRE})`);
+    if (count < MIN_FILMS_PER_GENRE)
+      problems.push(`genre ${genre} has ${count} films (min ${MIN_FILMS_PER_GENRE})`);
   }
   return problems;
 }

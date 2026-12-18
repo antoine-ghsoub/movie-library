@@ -26,7 +26,13 @@ describe('mapGenreLabel', () => {
   }
 
   test('discards labels that describe form rather than genre', () => {
-    for (const label of ['flashback film', 'buddy film', 'independent film', 'LGBTQ-related film', 'epic film']) {
+    for (const label of [
+      'flashback film',
+      'buddy film',
+      'independent film',
+      'LGBTQ-related film',
+      'epic film',
+    ]) {
       assert.deepEqual(mapGenreLabel(label), [], label);
     }
   });
@@ -45,17 +51,20 @@ describe('mapGenreLabel', () => {
   });
 
   test('only ever returns genres from the fixed list', () => {
-    assert.ok(mapGenreLabel('romantic science fiction war western').every((genre) => GENRES.includes(genre)));
+    assert.ok(
+      mapGenreLabel('romantic science fiction war western').every((genre) =>
+        GENRES.includes(genre),
+      ),
+    );
   });
 });
 
 describe('mapGenres', () => {
   test('dedupes and sorts alphabetically', () => {
-    assert.deepEqual(mapGenres(['romance film', 'drama film', 'romantic drama', 'historical film']), [
-      'Drama',
-      'History',
-      'Romance',
-    ]);
+    assert.deepEqual(
+      mapGenres(['romance film', 'drama film', 'romantic drama', 'historical film']),
+      ['Drama', 'History', 'Romance'],
+    );
   });
 
   test('adds Animation for films in an animated-film class', () => {
@@ -63,7 +72,14 @@ describe('mapGenres', () => {
   });
 
   test('keeps at most four genres, preferring the most supported, then the most specific', () => {
-    const labels = ['action film', 'action thriller', 'adventure film', 'comedy film', 'drama film', 'Western film'];
+    const labels = [
+      'action film',
+      'action thriller',
+      'adventure film',
+      'comedy film',
+      'drama film',
+      'Western film',
+    ];
     // Action has two votes. Of the five single-vote genres the broadest, Comedy and Drama, are dropped.
     assert.deepEqual(mapGenres(labels), ['Action', 'Adventure', 'Thriller', 'Western']);
   });

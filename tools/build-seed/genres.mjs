@@ -35,7 +35,10 @@ const GENRE_RULES = [
     'Action',
     /(?<!live[- ])\baction\b|superhero|martial arts|kung fu|wuxia|samurai|ninja|swashbuckler|heroic bloodshed|girls with guns|chase film/,
   ],
-  ['Adventure', /adventure|swashbuckler|sword-and-sandal|pirate|treasure|survival film|robinsonade|road movie|superhero|jungle/],
+  [
+    'Adventure',
+    /adventure|swashbuckler|sword-and-sandal|pirate|treasure|survival film|robinsonade|road movie|superhero|jungle/,
+  ],
   ['Animation', /^(?!live[- ]action).*\b(anime|animated|animation|stop-motion|claymation)\b/],
   ['Comedy', /comed|parod|satir|spoof|slapstick|farce|mockumentary/],
   [
@@ -44,10 +47,16 @@ const GENRE_RULES = [
   ],
   ['Documentary', /(?<!pseudo-)documentary|concert film/],
   // Biopics are filed under Drama: the list has no Biography genre and most biopics are not history films.
-  ['Drama', /\bdrama\b|melodrama|docudrama|\btragedy\b|coming-of-age|courtroom|trial film|biograph|biopic/],
+  [
+    'Drama',
+    /\bdrama\b|melodrama|docudrama|\btragedy\b|coming-of-age|courtroom|trial film|biograph|biopic/,
+  ],
   // "family drama" is about families, not for families, so only these labels count.
   ['Family', /\bfamily film\b|children'?s film|\bkids\b/],
-  ['Fantasy', /fantasy|fairy tale|fairy-tale|sword and sorcery|mytholog|isekai|magic realis|^supernatural film$/],
+  [
+    'Fantasy',
+    /fantasy|fairy tale|fairy-tale|sword and sorcery|mytholog|isekai|magic realis|^supernatural film$/,
+  ],
   [
     'History',
     /(?<!alternate )histor|period (drama|film|piece)|costume drama|sword-and-sandal|medieval|antiquity|jidaigeki|docudrama/,
@@ -115,7 +124,9 @@ export function mapGenres(labels, { animated = false } = {}) {
   if (animated) vote('Animation');
 
   return [...weights.keys()]
-    .sort((a, b) => weights.get(b) - weights.get(a) || SPECIFICITY.indexOf(a) - SPECIFICITY.indexOf(b))
+    .sort(
+      (a, b) => weights.get(b) - weights.get(a) || SPECIFICITY.indexOf(a) - SPECIFICITY.indexOf(b),
+    )
     .slice(0, MAX_GENRES_PER_FILM)
     .sort();
 }

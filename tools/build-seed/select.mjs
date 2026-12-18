@@ -82,13 +82,16 @@ export function selectMovies(
   function fits(film, { ignoreDecadeQuota = false } = {}) {
     if (selected.has(film) || selected.size >= target) return false;
     if (isEnglish(film) && english >= maxEnglish) return false;
-    if (film.directors.some((director) => count(perDirector, director.id) >= maxPerDirector)) return false;
+    if (film.directors.some((director) => count(perDirector, director.id) >= maxPerDirector))
+      return false;
     if (ignoreDecadeQuota) return true;
 
     const decade = decadeOf(film.year);
     const quota = decadeQuotas[decade] ?? 0;
     if (count(perDecade, decade) >= quota) return false;
-    return !isEnglish(film) || count(englishPerDecade, decade) < Math.floor(quota * maxEnglishShare);
+    return (
+      !isEnglish(film) || count(englishPerDecade, decade) < Math.floor(quota * maxEnglishShare)
+    );
   }
 
   function add(film) {
@@ -105,7 +108,9 @@ export function selectMovies(
 
   // Pass 1: genre floors, starting with the genre that has the fewest candidates.
   const available = (genre) => ranked.filter((film) => film.genres.includes(genre)).length;
-  const genresRarestFirst = [...GENRES].sort((a, b) => available(a) - available(b) || a.localeCompare(b));
+  const genresRarestFirst = [...GENRES].sort(
+    (a, b) => available(a) - available(b) || a.localeCompare(b),
+  );
   for (const genre of genresRarestFirst) {
     for (const film of ranked) {
       if (count(perGenre, genre) >= minPerGenre) break;

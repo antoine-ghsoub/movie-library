@@ -138,7 +138,10 @@ export async function fetchWikipediaPages(client, titles, log) {
   });
   for (const json of responses) {
     // Batches are sized to the module limits, so a continuation would mean a limit changed upstream.
-    if (json.continue) log(`  warning: Wikipedia response was truncated (continue=${JSON.stringify(json.continue)})`);
+    if (json.continue)
+      log(
+        `  warning: Wikipedia response was truncated (continue=${JSON.stringify(json.continue)})`,
+      );
   }
   return responses.flatMap((json) => json.query?.pages ?? []);
 }

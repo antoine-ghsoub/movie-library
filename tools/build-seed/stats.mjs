@@ -13,9 +13,13 @@ export function summarize(movies) {
     (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
   );
   const maxPerDirector = perDirector[0]?.[1] ?? 0;
-  const perDecade = [...countBy(movies, (movie) => [decadeOf(movie.year)])].sort((a, b) => a[0] - b[0]);
+  const perDecade = [...countBy(movies, (movie) => [decadeOf(movie.year)])].sort(
+    (a, b) => a[0] - b[0],
+  );
   const perGenre = countBy(movies, (movie) => movie.genres);
-  const perLanguage = [...countBy(movies, (movie) => movie.languages.slice(0, 1))].sort((a, b) => b[1] - a[1]);
+  const perLanguage = [...countBy(movies, (movie) => movie.languages.slice(0, 1))].sort(
+    (a, b) => b[1] - a[1],
+  );
   const licenses = countBy(movies, (movie) => [movie.poster.license]);
   const castSizes = movies.map((movie) => movie.cast.length);
 
@@ -42,6 +46,8 @@ export function summarize(movies) {
 
 export function formatSummary(summary) {
   return Object.entries(summary)
-    .map(([key, value]) => `  ${key.padEnd(20)} ${Array.isArray(value) ? value.join(' | ') : value}`)
+    .map(
+      ([key, value]) => `  ${key.padEnd(20)} ${Array.isArray(value) ? value.join(' | ') : value}`,
+    )
     .join('\n');
 }

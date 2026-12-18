@@ -16,7 +16,8 @@ const MINUTES_PER_UNIT = { Q7727: 1, Q25235: 60, Q11574: 1 / 60 }; // minute, ho
 const YEAR_PRECISION = 9; // Wikidata time precision: 9 = year, 10 = month, 11 = day
 
 /** Classes and genres that mean "not a feature film" or "adult content". */
-const NON_FEATURE_PATTERN = /\bshort film\b|\bfilm serial\b|\bfilm series\b|television series|miniseries|music video/;
+const NON_FEATURE_PATTERN =
+  /\bshort film\b|\bfilm serial\b|\bfilm series\b|television series|miniseries|music video/;
 // Only explicit pornography. Wikidata's "erotic film" and "sexploitation film" labels also tag
 // mainstream releases such as Deadpool, Blue Velvet, Eyes Wide Shut and Magic Mike.
 const ADULT_PATTERN = /pornograph|hardcore|softcore|pink film|adult film/;
@@ -128,7 +129,8 @@ export function groupDetailRows(bindings) {
     else if (prop === 'enwiki') facts.enwikiTitle = extra;
     else if (prop === 'imdb') facts.imdbIds.push(value);
     else if (prop === 'date') facts.dates.push({ time: value, precision: Number(extra) });
-    else if (prop === 'duration') facts.durations.push({ amount: Number(value), unit: entityId(extra) });
+    else if (prop === 'duration')
+      facts.durations.push({ amount: Number(value), unit: entityId(extra) });
     else if (ENTITY_PROPERTIES.includes(prop)) {
       const valueId = entityId(value);
       if (valueId) facts[prop].set(valueId, row.valLabel?.value ?? extra ?? null);
@@ -185,14 +187,21 @@ export function labelledEntities(entities, normalizeName = (name) => name) {
 
 /** @returns {string | null} why the item is not a feature film we want, or null when it is fine */
 export function exclusionReason(facts) {
-  const labels = [...facts.class.values(), ...facts.genre.values()].filter(Boolean).map((label) => label.toLowerCase());
+  const labels = [...facts.class.values(), ...facts.genre.values()]
+    .filter(Boolean)
+    .map((label) => label.toLowerCase());
   if (labels.some((label) => ADULT_PATTERN.test(label))) return 'adult content';
-  if (labels.includes('propaganda film') && [...facts.country.values()].some((name) => NAZI_STATE.test(name))) {
+  if (
+    labels.includes('propaganda film') &&
+    [...facts.country.values()].some((name) => NAZI_STATE.test(name))
+  ) {
     return 'Nazi propaganda';
   }
-  if (labels.some((label) => NON_FEATURE_PATTERN.test(label))) return 'not a feature film (short, serial or TV)';
+  if (labels.some((label) => NON_FEATURE_PATTERN.test(label)))
+    return 'not a feature film (short, serial or TV)';
   const runtime = pickRuntime(facts.durations);
-  if (runtime !== null && runtime < MIN_FEATURE_MINUTES) return `runtime under ${MIN_FEATURE_MINUTES} minutes`;
+  if (runtime !== null && runtime < MIN_FEATURE_MINUTES)
+    return `runtime under ${MIN_FEATURE_MINUTES} minutes`;
   return null;
 }
 
@@ -213,7 +222,8 @@ export function firstParagraph(extract) {
     .trim();
 }
 
-const ABBREVIATION = /^(?:[A-Z]\.)+$|^(?:Mr|Mrs|Ms|Dr|Jr|Sr|St|Mt|Lt|Col|Gen|Sgt|No|vs|lit|Inc|Co|Ltd)\.$/;
+const ABBREVIATION =
+  /^(?:[A-Z]\.)+$|^(?:Mr|Mrs|Ms|Dr|Jr|Sr|St|Mt|Lt|Col|Gen|Sgt|No|vs|lit|Inc|Co|Ltd)\.$/;
 
 /**
  * Shortens text to at most `max` characters, cutting after the last full sentence.
@@ -253,19 +263,28 @@ export function pickPoster(page) {
   const license = original.source.includes('/wikipedia/commons/') ? 'free' : 'non-free';
 
   if (license === 'non-free' || original.width <= POSTER_THUMB_WIDTH) {
-    return { url: stripQuery(original.source), width: original.width, height: original.height, license };
+    return {
+      url: stripQuery(original.source),
+      width: original.width,
+      height: original.height,
+      license,
+    };
   }
   if (!thumbnail?.source?.includes('/thumb/')) return null;
   // Thumbnail file names start with "<width>px-"; pin that width to a standard step.
-  const url = stripQuery(thumbnail.source).replace(/\/\d+px-([^/]+)$/, `/${POSTER_THUMB_WIDTH}px-$1`);
+  const url = stripQuery(thumbnail.source).replace(
+    /\/\d+px-([^/]+)$/,
+    `/${POSTER_THUMB_WIDTH}px-$1`,
+  );
   const height = Math.round((original.height * POSTER_THUMB_WIDTH) / original.width);
   return { url, width: POSTER_THUMB_WIDTH, height, license };
 }
 
 /** Canonical article URL, encoded the way MediaWiki encodes it (keeps : / , ( ) readable). */
 export function wikipediaUrl(title) {
-  const path = encodeURIComponent(title.replaceAll(' ', '_')).replace(/%(3A|2F|2C|3B|40|24)/g, (escape) =>
-    decodeURIComponent(escape),
+  const path = encodeURIComponent(title.replaceAll(' ', '_')).replace(
+    /%(3A|2F|2C|3B|40|24)/g,
+    (escape) => decodeURIComponent(escape),
   );
   return `https://en.wikipedia.org/wiki/${path}`;
 }

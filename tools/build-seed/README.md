@@ -30,8 +30,8 @@ where it stopped. To take a fresh snapshot of the live data, delete the `.cache`
 
 ## What it does
 
-1. **Candidate pool** (Wikidata SPARQL). Every item that is an instance of *film*, *animated film*,
-   *animated feature film* or *anime film* and has at least 30 sitelinks. The number of sitelinks
+1. **Candidate pool** (Wikidata SPARQL). Every item that is an instance of _film_, _animated film_,
+   _animated feature film_ or _anime film_ and has at least 30 sitelinks. The number of sitelinks
    (Wikipedia language editions and other Wikimedia sites covering the film) is the popularity
    measure. The films are ranked in code by sitelinks (descending) and then by numeric QID, so
    the order never depends on the server.
@@ -47,24 +47,24 @@ where it stopped. To take a fresh snapshot of the live data, delete the `.cache`
 4. **Screening and selection** (pure code, no network). Invalid or unwanted films are dropped and
    500 are picked under the diversity quotas below.
 5. **Cast and statement order** (Wikidata `wbgetentities`, 25 films per call, then SPARQL labels
-   200 people per query). This runs only for the selected films. Cast comes from *cast member*
-   (P161), or from *voice actor* (P725) when P161 is empty. It is kept in billing order with
+   200 people per query). This runs only for the selected films. Cast comes from _cast member_
+   (P161), or from _voice actor_ (P725) when P161 is empty. It is kept in billing order with
    deprecated statements skipped. The same claims put directors, languages and countries into
    Wikidata's statement order, which SPARQL does not preserve.
 
 ## Code layout
 
-| File            | Role                                                                    |
-| --------------- | ----------------------------------------------------------------------- |
+| File            | Role                                                                          |
+| --------------- | ----------------------------------------------------------------------------- |
 | `build.mjs`     | Command line entry point: runs the steps in order, writes the file, `--check` |
-| `http.mjs`      | Polite cached JSON client (throttling, retries, cache)                  |
-| `sources.mjs`   | Queries and request parameters for each step; returns raw payloads      |
-| `normalize.mjs` | Pure: raw payloads to candidates and output records                     |
-| `genres.mjs`    | Pure: Wikidata genre labels to the app's 18 genres                      |
-| `validate.mjs`  | Pure: per-record and whole-snapshot rules                               |
-| `select.mjs`    | Pure: diversity selection and its quotas                                |
-| `stats.mjs`     | Pure: summary statistics printed by the build and `--check`             |
-| `*.test.mjs`    | `node:test` unit tests for the pure modules                             |
+| `http.mjs`      | Polite cached JSON client (throttling, retries, cache)                        |
+| `sources.mjs`   | Queries and request parameters for each step; returns raw payloads            |
+| `normalize.mjs` | Pure: raw payloads to candidates and output records                           |
+| `genres.mjs`    | Pure: Wikidata genre labels to the app's 18 genres                            |
+| `validate.mjs`  | Pure: per-record and whole-snapshot rules                                     |
+| `select.mjs`    | Pure: diversity selection and its quotas                                      |
+| `stats.mjs`     | Pure: summary statistics printed by the build and `--check`                   |
+| `*.test.mjs`    | `node:test` unit tests for the pure modules                                   |
 
 ## Normalisation
 
@@ -79,10 +79,10 @@ where it stopped. To take a fresh snapshot of the live data, delete the `.cache`
 - **Genres**: every P136 genre label, plus the P31 class labels (Wikidata sometimes records
   "documentary film" or "animated feature film" as a class), is mapped onto the fixed list by
   the regex table in `genres.mjs`. Instances of the animated-film classes always get
-  *Animation*. Labels that match nothing, such as "buddy film", "flashback film" or
-  "independent film", are discarded. Biopics go to *Drama*, because the list has no Biography
+  _Animation_. Labels that match nothing, such as "buddy film", "flashback film" or
+  "independent film", are discarded. Biopics go to _Drama_, because the list has no Biography
   genre and most biopics are not history films. Subject labels such as "ghost film", "vampire
-  film" and "zombie film" are not mapped to *Horror*: they also tag Coco, Twilight and Pirates
+  film" and "zombie film" are not mapped to _Horror_: they also tag Coco, Twilight and Pirates
   of the Caribbean, and real horror films also carry "horror film". If more than 4 genres
   remain, the ones backed by the most labels are kept, and ties go to the more specific genre
   (Drama is dropped first). The output is sorted alphabetically.
@@ -124,14 +124,14 @@ canonical JSON (2-space indent, LF, trailing newline), and the selection rules b
 
 Quotas are constants at the top of `select.mjs`:
 
-| Rule                      | Value                                                                                                  |
-| ------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Target / hard minimum     | 500 / 400 films                                                                                        |
-| Films per decade          | 1920s 12, 1930s 20, 1940s 25, 1950s 33, 1960s 40, 1970s 50, 1980s 60, 1990s 70, 2000s 75, 2010s 75, 2020s 40 |
-| Earliest year             | 1920                                                                                                   |
-| English-language films    | at most 70% overall and within each decade's quota (a film counts as English if English is among its original languages) |
-| Films per director        | at most 6 (every credited director counts)                                                             |
-| Films per genre           | at least 10 for each of the 18 genres                                                                  |
+| Rule                   | Value                                                                                                                    |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Target / hard minimum  | 500 / 400 films                                                                                                          |
+| Films per decade       | 1920s 12, 1930s 20, 1940s 25, 1950s 33, 1960s 40, 1970s 50, 1980s 60, 1990s 70, 2000s 75, 2010s 75, 2020s 40             |
+| Earliest year          | 1920                                                                                                                     |
+| English-language films | at most 70% overall and within each decade's quota (a film counts as English if English is among its original languages) |
+| Films per director     | at most 6 (every credited director counts)                                                                               |
+| Films per genre        | at least 10 for each of the 18 genres                                                                                    |
 
 Selection makes three passes over the valid candidates in rank order. Each pass respects the
 director cap and the overall English-language cap:

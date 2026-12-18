@@ -56,7 +56,10 @@ export function createClient({ cacheDir, log = (message) => console.error(messag
     await waitForTurn(host);
     const startedAt = Date.now();
     try {
-      const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+      const response = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
       return { response, text: await response.text() };
     } finally {
       lastRequest.set(host, { endedAt: Date.now(), durationMs: Date.now() - startedAt });
@@ -73,9 +76,11 @@ export function createClient({ cacheDir, log = (message) => console.error(messag
         retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
         if (response.ok) {
           const json = parseJson(text);
-          if (json === undefined) failure = `HTTP ${response.status} but the body is not valid JSON (${text.length} bytes)`;
+          if (json === undefined)
+            failure = `HTTP ${response.status} but the body is not valid JSON (${text.length} bytes)`;
           else if (json.error?.code === 'maxlag') failure = 'server lagged (maxlag)';
-          else if (json.error) throw new PermanentError(`API error ${json.error.code}: ${json.error.info}`);
+          else if (json.error)
+            throw new PermanentError(`API error ${json.error.code}: ${json.error.info}`);
           else return { text, json };
         } else if (response.status === 429 || response.status >= 500) {
           failure = `HTTP ${response.status}`;
@@ -87,10 +92,13 @@ export function createClient({ cacheDir, log = (message) => console.error(messag
         failure = `network error: ${error.message}`;
       }
 
-      if (attempt === MAX_ATTEMPTS) throw new Error(`${name}: giving up after ${MAX_ATTEMPTS} attempts (${failure})`);
+      if (attempt === MAX_ATTEMPTS)
+        throw new Error(`${name}: giving up after ${MAX_ATTEMPTS} attempts (${failure})`);
       const delay = Math.max(retryAfterMs, BACKOFF_MS[attempt - 1]);
       stats.retried += 1;
-      log(`  ${name}: ${failure}; retrying in ${Math.round(delay / 1000)} s (attempt ${attempt + 1}/${MAX_ATTEMPTS})`);
+      log(
+        `  ${name}: ${failure}; retrying in ${Math.round(delay / 1000)} s (attempt ${attempt + 1}/${MAX_ATTEMPTS})`,
+      );
       await sleep(delay);
     }
   }
@@ -111,7 +119,11 @@ export function createClient({ cacheDir, log = (message) => console.error(messag
 
     const headers = { 'User-Agent': USER_AGENT, Accept: accept };
     if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
-    const { text, json } = await fetchWithRetries(name, url, { method: body ? 'POST' : 'GET', headers, body });
+    const { text, json } = await fetchWithRetries(name, url, {
+      method: body ? 'POST' : 'GET',
+      headers,
+      body,
+    });
     writeFileSync(cacheFile, gzipSync(text));
     stats.fetched += 1;
     return json;
