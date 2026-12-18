@@ -1,0 +1,25 @@
+name: Set up workspace
+description: Node from .nvmrc, pnpm through corepack (version from package.json), cached dependency install.
+
+runs:
+  using: composite
+  steps:
+    # Corepack must create the `pnpm` command before setup-node runs, because setup-node
+    # asks pnpm for its store path to restore the cache. The shim downloads the exact pnpm
+    # version named in the `packageManager` field of package.json.
+    - name: Enable corepack
+      shell: bash
+      run: corepack enable
+
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        node --version
+        pnpm --version
+        pnpm install --frozen-lockfile
