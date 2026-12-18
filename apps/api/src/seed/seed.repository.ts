@@ -284,6 +284,9 @@ export class SeedRepository {
       .set({
         ratingCount: sql`(select count(*) from ${ratings} where ${ratings.movieId} = ${movies.id})`,
         ratingAvg: sql`coalesce((select avg(${ratings.score}) from ${ratings} where ${ratings.movieId} = ${movies.id}), 0)`,
+        // Ratings are not an edit of the movie, as in RatingsRepository: without this, Drizzle's
+        // $onUpdate would stamp updated_at and every seeded movie would look edited.
+        updatedAt: sql`${movies.updatedAt}`,
       })
       .where(inArray(movies.id, [...movieIds]))
       .run();

@@ -67,6 +67,15 @@ describe('POST /admin/reset-demo', () => {
     await t.close();
   });
 
+  /** Movies whose updated_at differs from created_at: none, until someone edits one. */
+  const editedMovies = () =>
+    t.db.all(sql`select id from movies where updated_at != created_at`) as unknown[];
+
+  it('seeds movies that do not look edited (the rating aggregates are not an edit)', () => {
+    expect(seeded.ratings).toBeGreaterThan(0);
+    expect(editedMovies()).toEqual([]);
+  });
+
   it('wipes user content and other accounts, keeps demo accounts and admins, and reseeds', async () => {
     const demoHashes = [DEMO_MEMBER_EMAIL, DEMO_EDITOR_EMAIL, DEMO_ADMIN_EMAIL].map(
       (email) => userByEmail(t.db, email)!.passwordHash,
@@ -133,6 +142,7 @@ describe('POST /admin/reset-demo', () => {
         where m.rating_count != (select count(*) from ratings r where r.movie_id = m.id)
       `),
     ).toEqual([]);
+    expect(editedMovies()).toEqual([]);
     expect(
       t.db.select().from(appMeta).where(eq(appMeta.key, SEED_VERSION_KEY)).get()?.value,
     ).toMatch(/^\d{4}-\d{2}-\d{2}:/);
