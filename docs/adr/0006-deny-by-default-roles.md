@@ -58,7 +58,8 @@ it is added to the table on purpose.
 
 Good:
 
-- Every route has a reviewed access level; the test runs 38 × 4 cases and cannot skip a route.
+- Every route has a reviewed access level; the test calls every operation as each of the four
+  kinds of caller and cannot skip a route.
 - The front end hides links by role ([nav.ts](../../apps/web/src/app/nav.ts)) and guards routes
   (`RequireRole` in [router.tsx](../../apps/web/src/app/router.tsx)), but the API never relies
   on that.

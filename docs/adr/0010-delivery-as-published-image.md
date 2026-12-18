@@ -16,14 +16,14 @@ back to the previous version.
 The pipeline ([ci.yml](../../.github/workflows/ci.yml)) builds, tests and publishes an image, and
 stops there.
 
-| Job         | When                    | What it proves                                                                               |
-| ----------- | ----------------------- | -------------------------------------------------------------------------------------------- |
-| `static`    | PRs, `main`, `v*` tags  | lint, format, shellcheck, typecheck, build, OpenAPI drift check, seed-builder tests          |
-| `test-api`  | PRs, `main`, `v*` tags  | API unit and integration tests on real SQLite files                                          |
-| `test-web`  | PRs, `main`, `v*` tags  | web component tests                                                                          |
-| `container` | PRs, `main`, `v*` tags  | builds linux/amd64, runs it under the production limits, checks it from inside and over HTTP |
-| `publish`   | push to `main` and `v*` | pushes to GHCR, attests it, pulls it anonymously and runs the same checks again              |
-| `release`   | `v*` tags               | GitHub Release with the run command, the digest and the previous digest                      |
+| Job         | When                    | What it proves                                                                                                                                                                                                  |
+| ----------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `static`    | PRs, `main`, `v*` tags  | lint, format, shellcheck, action pins, compose admin flag, release notes dry run, typecheck, build, OpenAPI drift check, seed-builder tests                                                                     |
+| `test-api`  | PRs, `main`, `v*` tags  | API unit and integration tests on real SQLite files                                                                                                                                                             |
+| `test-web`  | PRs, `main`, `v*` tags  | web component tests                                                                                                                                                                                             |
+| `container` | PRs, `main`, `v*` tags  | builds linux/amd64, runs it under the production limits, checks it from inside and over HTTP, load-tests it, checks memory and disk after the load, and checks that data survives a restart and a new container |
+| `publish`   | push to `main` and `v*` | pushes to GHCR, attests it, pulls it anonymously, runs the container checks and smoke test again                                                                                                                |
+| `release`   | `v*` tags               | GitHub Release with the run command, the digest and the previous digest                                                                                                                                         |
 
 - Tags ([image-metadata](../../.github/actions/image-metadata/action.yml)): `sha-<commit>` and
   `edge` on `main`; `1.2.3`, `1.2` and `latest` on a release tag. The run command always uses
@@ -42,9 +42,19 @@ stops there.
   ([release-notes.sh](../../.github/scripts/release-notes.sh)) print it with the digest filled
   in. The release notes also carry the previous release's digest and its run command, for
   rollback.
-- Dependabot proposes updates for GitHub Actions and the base image digest weekly; npm packages
-  get security updates only, because versions are pinned on purpose
-  ([dependabot.yml](../../.github/dependabot.yml)).
+- Every third-party action is pinned to a full commit SHA, which a tag move cannot change, and
+  a static check fails on any that is not
+  ([check-action-pins.sh](../../.github/scripts/check-action-pins.sh)). Dependabot proposes
+  updates for those pins and the base image digest weekly; npm packages get security updates
+  only, because versions are pinned on purpose ([dependabot.yml](../../.github/dependabot.yml)).
+- The release notes are rendered and checked on every CI run with sample values
+  ([check-release-notes.sh](../../.github/scripts/check-release-notes.sh)): well-formed commands
+  pinned by digest, and no secret from the environment in them. A broken template is found
+  before the first tag, not on it.
+- After a deployment, [verify-deploy.yml](../../.github/workflows/verify-deploy.yml) is run by
+  hand. It runs the smoke test from a GitHub runner against the server, over the public
+  internet, and can require `/health` to report the released commit. The address comes from
+  the workflow input or the repository variable `DEPLOY_URL`, never from the repository.
 
 ## Consequences
 
@@ -58,9 +68,8 @@ Good:
 Costs:
 
 - The last step is manual and outside our control: the host has to run the command.
-- Nothing checks the live server automatically. A scheduled check that `/health` serves the
-  released commit was planned and does not exist yet; `smoke.sh` can be run against the server
-  by hand.
-- The e2e journeys, the load test and the bundle-size gate are not in the pipeline yet. The
-  `container` job marks where they go.
+- Nothing checks the live server on a schedule. The deployment check is a manual workflow, and
+  it needs the server's address set as a repository variable first.
+- The browser end-to-end suite ([e2e/README.md](../../e2e/README.md)) runs locally, not in the
+  pipeline, and there is no bundle-size gate.
 - A new GHCR package is private by default; the owner has to make it public once.

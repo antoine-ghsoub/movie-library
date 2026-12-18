@@ -27,19 +27,27 @@ helper turns a sentence into search filters.
 
 It runs on the reviewer's server, which sets hard limits. Each limit shaped the design:
 
-| Constraint                                       | What the code does about it                                                                                                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One container, linux/amd64, non-root             | One Node process serves the API, the SPA, `/docs` and the probes ([ADR 0001](adr/0001-single-container.md)). The image is built for linux/amd64 only and runs as UID 10001.                                         |
-| 1 CPU, 512 MB RAM, no swap                       | V8 heap capped at 256 MB (`NODE_OPTIONS`). At most two argon2id hashes at once. SQLite page cache of 8 MB. The SPA is compressed at build time, never per request. CI fails above 400 MiB peak memory.              |
-| About 2 GB of disk for image, data and logs      | Image budget 450 MB, checked in CI. WAL truncated to 16 MB. Audit log pruned to 5,000 rows. Registration closes at 1,000 accounts. Request bodies capped at 100 kB. Docker log rotation of 3 files of 10 MB.        |
-| No host folders, no shell access for the authors | SQLite lives in the `/data` named volume. The operator starts the container with one command printed by `scripts/run-command.sh` ([ADR 0010](adr/0010-delivery-as-published-image.md)).                             |
-| Plain HTTP on port 4100, on a public address     | Session cookie without `Secure` by default, no HSTS, a strict CSP, a CSRF header check, no secure-context browser APIs, a visible "no real passwords" notice ([ADR 0005](adr/0005-plain-http-hosting.md)).          |
-| No outbound internet except one AI endpoint      | The catalog is seeded from a snapshot committed to the repository ([ADR 0009](adr/0009-seed-from-snapshot.md)). Fonts are bundled. Posters are loaded by the visitor's browser from Wikimedia, never by the server. |
-| AI endpoint: one call at a time, a few a minute  | A queue of one, global and per-user quotas, a cache, and a rule-based fallback for every failure ([ADR 0008](adr/0008-ai-search-helper.md)).                                                                        |
+| Constraint                                       | What the code does about it                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One container, linux/amd64, non-root             | One Node process serves the API, the SPA, `/docs` and the probes ([ADR 0001](adr/0001-single-container.md)). The image is built for linux/amd64 only and runs as UID 10001.                                                                                                                   |
+| 1 CPU, 512 MB RAM, no swap                       | V8 heap capped at 256 MB (`NODE_OPTIONS`). At most two argon2id hashes at once, 16 more waiting. SQLite page cache of 8 MB. The SPA is compressed at build time, never per request. CI fails above 400 MiB peak memory.                                                                       |
+| About 2 GB of disk for image, data and logs      | Image budget 450 MB and a 2,000 MB total for image, data and logs, both checked in CI. WAL truncated to 16 MB. Audit log pruned to 5,000 rows. At most 50 sessions per user. Registration closes at 1,000 accounts. Request bodies capped at 100 kB. Docker log rotation of 3 files of 10 MB. |
+| No host folders, no shell access for the authors | SQLite lives in the `/data` named volume. The operator starts the container with one command printed by `scripts/run-command.sh` ([ADR 0010](adr/0010-delivery-as-published-image.md)).                                                                                                       |
+| Plain HTTP on port 4100, on a public address     | Session cookie without `Secure` by default, no HSTS, a strict CSP, a CSRF header check, no secure-context browser APIs, a visible "no real passwords" notice ([ADR 0005](adr/0005-plain-http-hosting.md)).                                                                                    |
+| No outbound internet except one AI endpoint      | The catalog is seeded from a snapshot committed to the repository ([ADR 0009](adr/0009-seed-from-snapshot.md)). Fonts are bundled. Posters are loaded by the visitor's browser from Wikimedia, never by the server.                                                                           |
+| AI endpoint: one call at a time, a few a minute  | A queue of one, global, per-user and per-address quotas, a cache, and a rule-based fallback for every failure ([ADR 0008](adr/0008-ai-search-helper.md)).                                                                                                                                     |
 
 Measured in CI on ubuntu-24.04 under the production limits (1 CPU, 512 MB, read-only root,
-non-root): the image is 303 MB uncompressed, the container answers 200 on `/ready` 2.0 s after
-it starts (seeding 500 films included), and peak memory is 95 MiB.
+non-root):
+
+| Figure                           | Measured                                                                   | Budget in CI           |
+| -------------------------------- | -------------------------------------------------------------------------- | ---------------------- |
+| Image size, uncompressed         | 303 MB                                                                     | 450 MB                 |
+| Cold start to the first `/ready` | 2.0 s, seeding 500 films included                                          |                        |
+| Load test, 20 connections, 60 s  | 585 requests a second; p50 17.6 ms, p95 120 ms, p99 181 ms; no errors      | p95 300 ms, p99 500 ms |
+| Peak memory                      | 91 MiB before the load test, 122 MiB after it                              | 400 MiB                |
+| Disk: image, data and logs       | 316 MB (image 303, data 3, logs 10)                                        | 2,000 MB               |
+| Persistence                      | Data survives a restart and a new container on the same volume; no re-seed |                        |
 
 ## Components
 
@@ -73,8 +81,11 @@ flowchart LR
   synchronous, so a request handler runs its queries without interleaving with another request.
 - **Optional AI.** The AI endpoint is called only for `POST /api/v1/search/interpret`, and only
   when `AI_API_URL` and `AI_API_KEY` are set.
-- **Posters.** The API stores and returns poster URLs. The browser loads the images. The CSP
-  allows `img-src https:` for that reason.
+- **Posters.** The API stores and returns poster URLs. The browser loads the images. A poster
+  URL must be `https://` on `upload.wikimedia.org` or `thumb.wikimedia.org`, the hosts every
+  seeded poster uses (`POSTER_HOSTS` in `common/domain.ts`), and the CSP's `img-src` is built
+  from the same list. Otherwise the public editor account could plant an image on another host
+  and log every visitor who opens the page.
 
 ## Request flow
 
@@ -82,13 +93,14 @@ flowchart LR
 flowchart TD
   req["Incoming request"] --> rid["requestIdMiddleware: X-Request-Id"]
   rid --> helmet["Security headers: CSP, frame and referrer policy"]
-  helmet --> static{"GET or HEAD, outside the API paths, and a file or an HTML page?"}
+  helmet --> nostore["Under /api: Cache-Control no-store"]
+  nostore --> static{"GET or HEAD, outside the API paths, and a file or an HTML page?"}
   static -->|yes| file["Send file, .br or .gz copy when accepted"]
   static -->|no| log["pino-http request logger"]
   log --> parse["cookie-parser, JSON and form body parsers, 100 kB limit"]
   parse --> route{"Nest route?"}
   route -->|no| nf["Problem+json 404 fallback"]
-  route -->|yes| g1["ThrottlerGuard: 429"]
+  route -->|yes| g1["AppThrottlerGuard: 429 with Retry-After"]
   g1 --> g2["SessionGuard: attach user, 401 unless public"]
   g2 --> g3["CsrfGuard: unsafe methods need X-Requested-With, 403"]
   g3 --> g4["RolesGuard: minimum role, 403"]
@@ -115,6 +127,9 @@ Details worth knowing:
 - The request ID is taken from an incoming `X-Request-Id` when it matches
   `^[A-Za-z0-9._:-]{1,128}$`, otherwise it is a new UUID. It is echoed in the response header,
   written on every log line of the request and included in every error body.
+- Every response under `/api` carries `Cache-Control: no-store`, errors included: API answers
+  depend on the session and change with every write, so no browser or proxy may keep them. The
+  header is set before routing, so a 401, 404 or 429 has it too.
 - The static site never serves hidden files (`.env`, `.git/`), paths that escape the build
   folder, or anything under `/api`, `/docs`, `/health` and `/ready`. Hashed files under
   `/assets` are cached for a year, everything else is revalidated.
@@ -122,7 +137,9 @@ Details worth knowing:
   query string, the status, the duration and, for a signed-in user, the user ID and role.
 - Every error leaves through `ProblemDetailsFilter` as RFC 9457 problem details. Unknown errors
   become an opaque 500 whose full stack trace is logged with the request ID. A UNIQUE violation
-  that a service did not map itself becomes a 409.
+  that a service did not map itself becomes a 409. A CHECK violation becomes a 400 with a
+  generic detail, and the constraint's name is logged as a warning: it means a DTO let invalid
+  input through.
 - Node's HTTP server closes idle keep-alive sockets after 5 s, requires headers within 10 s and
   the whole request body within 30 s. There is no socket inactivity timeout, so an AI search can
   wait for the model.
@@ -131,40 +148,42 @@ Details worth knowing:
 
 Everything lives in `apps/api/src`.
 
-| Path                 | What it owns                                                                                                                                                                                                |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main.ts`            | Process entry. Validates the environment and exits on error (names only, never values), builds the app, arms a 10 s shutdown deadline, exits on any uncaught error, listens.                                |
-| `app.module.ts`      | Imports every module and registers the global guards: throttler, session, CSRF, roles.                                                                                                                      |
-| `app.setup.ts`       | HTTP setup shared by production, the OpenAPI script and the tests: proxy trust, server timeouts, middleware order, `api/v1` prefix (probes excluded), validation pipe, error filter, Swagger UI at `/docs`. |
-| `openapi.ts`         | Builds the app without opening a port and writes the OpenAPI document with sorted keys. The committed copy is `packages/api-client/openapi.json`.                                                           |
-| `config/`            | The zod schema of every environment variable, the typed `AppConfig` and its injection token.                                                                                                                |
-| `db/`                | Drizzle schema, connection pragmas, migrations run at open, `DatabaseService` (one connection, synchronous transactions), the `people_text` builder.                                                        |
-| `common/auth/`       | Session service and cookie, argon2id password service, the session, CSRF and roles guards, `@Public()`, `@Roles()`, `@CurrentUser()`.                                                                       |
-| `common/http/`       | Problem details (`ProblemException`, the mapper, the filter), request IDs, the validation pipe, `ParseIdPipe`, `@ApiProblems()`.                                                                            |
-| `common/pagination/` | The cursor codec and the shared page shape and query DTO.                                                                                                                                                   |
-| `common/search/`     | `toFtsQuery()`, the FTS5 query sanitiser.                                                                                                                                                                   |
-| `common/audit/`      | `AuditService.record()` (writes in the caller's transaction and prunes to 5,000 rows) and `diffFields()`.                                                                                                   |
-| `common/` (other)    | Throttle presets, domain constants (roles, genres, statuses), a semaphore, shared validation decorators.                                                                                                    |
-| `platform/`          | Logging (pino, redaction, per-request lines), security headers, the static site, body parsers, server timeouts, the problem+json 404 fallback, process lifecycle.                                           |
-| `seed/`              | Snapshot loader and validator, `SeedService` (seed at start, demo accounts, admin password, demo reset), the synthetic ratings and reviews generator, demo account constants.                               |
-| `modules/health/`    | `GET /health` (liveness, no database) and `GET /ready` (database answers and seed applied).                                                                                                                 |
-| `modules/meta/`      | `GET /meta`: public demo logins, whether AI and registration are on, poster mode, version. Built from configuration alone.                                                                                  |
-| `modules/auth/`      | Register, login, logout, current user, password change, and the hourly expired-session cleanup.                                                                                                             |
-| `modules/users/`     | Admin user list, role change, disable and enable, forced sign-out, with a pure update policy (own account, demo accounts, last admin).                                                                      |
-| `modules/movies/`    | Catalog list, search, detail, create, update, soft delete, restore. The list plan and SQL builder. `MovieReadService`, the read model other modules reuse.                                                  |
-| `modules/people/`    | The people picker search (name contains the text, prefix matches first) and the person detail data.                                                                                                         |
-| `modules/genres/`    | The fixed list of 18 genres.                                                                                                                                                                                |
-| `modules/catalog/`   | `GET /catalog/facets`: genre and language counts, year and runtime ranges.                                                                                                                                  |
-| `modules/watchlist/` | The signed-in user's watchlist, newest first, with idempotent add and remove.                                                                                                                               |
-| `modules/ratings/`   | Rate and unrate, with the movie's aggregates recomputed in the same transaction.                                                                                                                            |
-| `modules/reviews/`   | Reviews, the pure visibility and ownership policy, hide and show by moderators, the moderation queue, the review body normaliser.                                                                           |
-| `modules/search/`    | `POST /search/interpret`: AI clients (HTTP and fake), prompt, output normaliser, rule-based interpreter, queue, quotas, cache, metrics.                                                                     |
-| `modules/audit/`     | `GET /admin/audit-log`, newest first, filterable by action, entity type and actor.                                                                                                                          |
-| `modules/admin/`     | Statistics, runtime figures (memory, cgroup memory, database and WAL size, event loop delay, AI counters), JSON export, demo reset.                                                                         |
+| Path                 | What it owns                                                                                                                                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.ts`            | Process entry. Validates the environment and exits on error (names only, never values), builds the app, arms a 10 s shutdown deadline, exits on any uncaught error, listens.                                                                        |
+| `app.module.ts`      | Imports every module and registers the global guards: throttler, session, CSRF, roles.                                                                                                                                                              |
+| `app.setup.ts`       | HTTP setup shared by production, the OpenAPI script and the tests: proxy trust, server timeouts, middleware order, `no-store` under `/api`, `api/v1` prefix (probes excluded), validation pipe, error filter, Swagger UI at `/docs`.                |
+| `openapi.ts`         | Builds the app without opening a port and writes the OpenAPI document with sorted keys. The committed copy is `packages/api-client/openapi.json`.                                                                                                   |
+| `config/`            | The zod schema of every environment variable, the typed `AppConfig` and its injection token.                                                                                                                                                        |
+| `db/`                | Drizzle schema, connection pragmas, migrations run at open, `DatabaseService` (one connection, synchronous transactions), the `people_text` builder.                                                                                                |
+| `common/auth/`       | Session service and cookie, argon2id password service with its bounded hashing queue, the session, CSRF and roles guards, `@Public()`, `@Roles()`, `@CurrentUser()`.                                                                                |
+| `common/http/`       | Problem details (`ProblemException`, the mapper, the filter), request IDs, the validation pipe, `ParseIdPipe`, `@ApiProblems()`.                                                                                                                    |
+| `common/pagination/` | The cursor codec and the shared page shape and query DTO.                                                                                                                                                                                           |
+| `common/search/`     | `toFtsQuery()`, the FTS5 query sanitiser.                                                                                                                                                                                                           |
+| `common/audit/`      | `AuditService.record()` (writes in the caller's transaction and prunes to 5,000 rows) and `diffFields()`.                                                                                                                                           |
+| `common/` (other)    | Throttle presets and `AppThrottlerGuard`, domain constants (roles, genres, statuses, poster hosts), a semaphore with an optional bound on waiters, shared validation decorators.                                                                    |
+| `platform/`          | Logging (pino, redaction, per-request lines), security headers, the static site, body parsers, server timeouts, the problem+json 404 fallback, process lifecycle.                                                                                   |
+| `seed/`              | Snapshot loader and validator, `SeedService` (seed at start, demo accounts, admin password, demo reset), the synthetic ratings and reviews generator, demo account constants.                                                                       |
+| `modules/health/`    | `GET /health` (liveness, no database) and `GET /ready` (database answers and seed applied).                                                                                                                                                         |
+| `modules/meta/`      | `GET /meta`: public demo logins, whether AI and registration are on, poster mode, version. Built from configuration alone.                                                                                                                          |
+| `modules/auth/`      | Register, login, logout, current user, password change, and the hourly expired-session cleanup.                                                                                                                                                     |
+| `modules/users/`     | Admin user list, role change, disable and enable, forced sign-out, with a pure update policy (own account, demo accounts, last admin).                                                                                                              |
+| `modules/movies/`    | Catalog list, search, detail, create, update, soft delete, restore. The list plan and SQL builder. `MovieReadService`, the read model other modules reuse.                                                                                          |
+| `modules/people/`    | The people picker search (name contains the text, prefix matches first) and the person detail data.                                                                                                                                                 |
+| `modules/genres/`    | The fixed list of 18 genres.                                                                                                                                                                                                                        |
+| `modules/catalog/`   | `GET /catalog/facets`: genre and language counts, year and runtime ranges.                                                                                                                                                                          |
+| `modules/watchlist/` | The signed-in user's watchlist, newest first, with idempotent add and remove.                                                                                                                                                                       |
+| `modules/ratings/`   | Rate and unrate, with the movie's aggregates recomputed in the same transaction.                                                                                                                                                                    |
+| `modules/reviews/`   | Reviews, the pure visibility and ownership policy, hide and show by moderators, the moderation queue, the review body normaliser. Saving an unchanged body is not an edit. A movie's review count uses the same visibility rule as its review list. |
+| `modules/search/`    | `POST /search/interpret`: AI clients (HTTP and fake), prompt, output normaliser, rule-based interpreter, queue, per-user, per-address and global quotas, cache, metrics.                                                                            |
+| `modules/audit/`     | `GET /admin/audit-log`, newest first, filterable by action, entity type and actor.                                                                                                                                                                  |
+| `modules/admin/`     | Statistics, runtime figures (memory, cgroup memory, database and WAL size, event loop delay, AI counters), JSON export, demo reset.                                                                                                                 |
 
-The layering rule: only repositories, the DB module, the seeder and the test factories import
-Drizzle or the schema. Controllers handle HTTP, services hold the rules, repositories hold the
-SQL. That is the seam for a later move to Postgres ([ADR 0002](adr/0002-sqlite-wal-fts5.md)).
+The layering rule: controllers handle HTTP, services hold the rules, repositories hold the SQL.
+Only repositories, the DB module, the seeder and the test factories are meant to import Drizzle
+or the schema. Two services in `common/` break the rule today: `SessionService` and
+`AuditService` query through Drizzle themselves. That seam is what a later move to Postgres
+would rewrite ([ADR 0002](adr/0002-sqlite-wal-fts5.md)).
 
 ## Data model
 
@@ -300,7 +319,9 @@ Conventions: integer primary keys, `AUTOINCREMENT` on the tables the audit log p
 deleted row's ID is never reused), timestamps as Unix milliseconds with defaults computed by
 SQLite, `NOT NULL` unless a column is optional, and a `CHECK` for every fixed value set. Tables
 are not declared `STRICT`, because drizzle-kit cannot express it and its table rebuilds would
-drop it; the `CHECK` constraints cover the columns where it matters.
+drop it; the `CHECK` constraints cover the columns where it matters. Length checks count
+Unicode code points, as SQLite's `length()` does, and the DTOs validate every such column in the
+same unit (`CodePointLength`), so input that passes validation also passes the `CHECK`.
 
 | Table             | Keys and constraints that matter                                                                                                                                                                                                                                               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -329,7 +350,9 @@ Denormalised columns, each maintained in the same transaction as its source:
   credits, so full-text search covers people.
 - `movies.rating_avg` and `rating_count`: recomputed with `COUNT` and `AVG` over the movie's
   ratings after every rating change, never adjusted incrementally. The full-precision mean is
-  stored; API responses round it to one decimal.
+  stored and used for sorting; API responses round it to one decimal, and the `minRating` filter
+  compares that rounded value. A rating change, including the seeder's, never moves the movie's
+  `updated_at`.
 
 Connection pragmas (`db/connection.ts`): `journal_mode = WAL`, `synchronous = NORMAL`,
 `foreign_keys = ON`, `busy_timeout = 5000`, `cache_size = -8000` (8 MB), `temp_store = MEMORY`,
@@ -352,12 +375,12 @@ sequenceDiagram
   participant D as SQLite
 
   B->>G: POST /api/v1/auth/login with X-Requested-With
-  Note over G: Throttler: 5 a minute per IP and e-mail. Session: route is public. CSRF: header present, Origin matches Host. Roles: none required.
+  Note over G: Throttler: 5 a minute per IP and e-mail, 20 a minute per IP. Session: route is public. CSRF: header present, Origin matches Host. Roles: none required.
   G->>A: login(email, password)
   A->>D: find user by e-mail
   A->>P: argon2id verify, real hash or a dummy hash
-  Note over P: At most 2 hashes run at once
-  A->>D: revoke the caller's previous session, delete expired sessions, insert SHA-256 of a new token
+  Note over P: At most 2 hashes run and 16 wait. Beyond that: 503 with Retry-After 2
+  A->>D: revoke the caller's previous session, delete expired sessions, insert SHA-256 of a new token, keep the user's newest 50
   A-->>B: 200 with the user, Set-Cookie sid, HttpOnly, SameSite=Strict, 7 days
 
   B->>G: GET /api/v1/me/watchlist with the cookie
@@ -375,9 +398,12 @@ How it works:
 - **Cookie.** `sid` with `HttpOnly`, `SameSite=Strict`, `Path=/`, max age 7 days. With
   `COOKIE_SECURE=true` it gains `Secure` and is renamed `__Host-sid`.
 - **Passwords.** argon2id with 19 MiB memory, 2 iterations, 1 lane (the OWASP minimum),
-  behind a semaphore of 2. An unknown e-mail is verified against a dummy hash computed at start,
-  so it costs the same time as a wrong password. Unknown e-mail, wrong password and disabled
-  account give the same 401.
+  behind a semaphore of 2 with at most 16 waiting. When the line is full, a sign-in,
+  registration or password change is refused at once with a 503 problem and `Retry-After: 2`,
+  instead of queueing behind work whose clients may have given up. A hash already waiting is not
+  cancelled when its client disconnects. An unknown e-mail is verified against a dummy hash
+  computed at start, so it costs the same time as a wrong password. Unknown e-mail, wrong
+  password and disabled account give the same 401.
 - **Guards.** `SessionGuard` resolves the cookie on every route and rejects anonymous callers
   unless the route is `@Public()`: deny by default. `CsrfGuard` requires
   `X-Requested-With: XMLHttpRequest` on every unsafe method, public routes included (login
@@ -387,9 +413,12 @@ How it works:
   extension into the OpenAPI document. The authorisation matrix test calls every operation as
   anonymous, member, editor and admin, and compares the result with an access table written
   independently in the test.
-- **Rate limits.** In memory, per process: 120 requests a minute per IP and route by default,
-  5 logins a minute per IP and e-mail, 3 registrations an hour per IP, 5 password changes per
-  15 minutes per IP, 10 AI searches a minute per IP. The probes are never limited.
+- **Rate limits.** In memory, per process: 120 requests a minute per IP and route by default;
+  for sign-in, 5 a minute per IP and e-mail plus 20 a minute per IP whatever the e-mail (an
+  IPv6 client counts by its /64), so rotating the e-mail does not buy more argon2 work;
+  3 registrations an hour per IP; 5 password changes per 15 minutes per IP; 10 AI searches a
+  minute per IP. Every 429 carries `Retry-After` (`AppThrottlerGuard`). The probes are never
+  limited.
 
 When sessions end:
 
@@ -397,6 +426,7 @@ When sessions end:
 | ------------------------------------------- | ------------------------------------------------------------------------ |
 | Sign-out (`POST /auth/logout`)              | That session is deleted and the cookie cleared.                          |
 | Sign-in or registration on the same browser | The browser's previous session is deleted first.                         |
+| A sign-in beyond 50 sessions for one user   | The user's oldest sessions beyond the newest 50 are deleted.             |
 | Password change                             | Every other session of the user is deleted; the current one stays.       |
 | Admin changes a user's role or disables it  | Every session of that user is deleted, in the same transaction.          |
 | Admin forces a sign-out                     | Every session of that user is deleted, and the action is audited.        |
@@ -458,14 +488,14 @@ better, so relevance sorts ascending.
 
 All filters are ANDed and every query excludes soft-deleted movies.
 
-| Filter                     | SQL                                                                                                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `genre` (repeatable)       | The movie has all the genres: `movie_genres` grouped by movie with `HAVING COUNT(*) = <number asked>`. |
-| `yearFrom`, `yearTo`       | `m.year >= ?`, `m.year <= ?`.                                                                          |
-| `runtimeMin`, `runtimeMax` | Range on `runtime_minutes`. A movie with an unknown runtime is excluded by either bound.               |
-| `minRating`                | `rating_count > 0 AND rating_avg >= ?`: rated, and at least this.                                      |
-| `language`                 | `m.language = ? COLLATE NOCASE`.                                                                       |
-| `person`                   | The person is credited as director or cast (`movie_credits` subquery).                                 |
+| Filter                     | SQL                                                                                                                                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `genre` (repeatable)       | The movie has all the genres: `movie_genres` grouped by movie with `HAVING COUNT(*) = <number asked>`.                                                                                                |
+| `yearFrom`, `yearTo`       | `m.year >= ?`, `m.year <= ?`.                                                                                                                                                                         |
+| `runtimeMin`, `runtimeMax` | Range on `runtime_minutes`. A movie with an unknown runtime is excluded by either bound.                                                                                                              |
+| `minRating`                | Rated, and the one-decimal average the responses show is at least this (`CAST(m.rating_avg * 10 + 0.5 AS INTEGER) / 10.0 >= ?`), so a film shown as 7.0 passes `minRating=7`. `0` sets no constraint. |
+| `language`                 | `m.language = ? COLLATE NOCASE`.                                                                                                                                                                      |
+| `person`                   | The person is credited as director or cast (`movie_credits` subquery).                                                                                                                                |
 
 ### Sorts and keyset pagination
 
@@ -564,12 +594,12 @@ flowchart TD
   cache -->|yes| cached["Cached AI answer"]
   cache -->|no| inflight{"Same query already in flight?"}
   inflight -->|yes| join["Share that call's result"]
-  inflight -->|no| user{"User over 3 a minute or 20 a day?"}
+  inflight -->|no| user{"User, or the caller's address across accounts, over 3 a minute or 20 a day?"}
   user -->|yes| limited["429 with Retry-After"]
   user -->|no| busy{"Global quota of 6 a minute or 250 a day spent, or paused after an upstream 429?"}
   busy -->|yes| fbusy["Fallback: ai_busy, Retry-After"]
   busy -->|no| queue{"Queue: 1 running, at most 3 waiting, 10 s wait"}
-  queue -->|full or waited too long| fbusy
+  queue -->|"full or waited too long"| fbusy
   queue -->|turn comes| call["AI client call. Live: model haiku, timeoutMs 60000, our abort at 70 s"]
   call --> ok{"200 with a usable answer?"}
   ok -->|yes| norm["normaliseAiOutput: zod per field, clamp, map names to a person"]
@@ -580,7 +610,8 @@ flowchart TD
 Every fallback is a 200 with `source: "fallback"`, a `notice`, and the rule-based
 interpretation of the sentence, so the user still gets results. Apart from the sign-in check, request
 validation and the per-IP rate limit, the only error a caller can get is the 429 of their own
-quota.
+quota. Every `ai_busy` answer carries `Retry-After`: the time until the global quota or the
+upstream pause allows a call, or the queue's 10 s wait bound.
 
 | Notice           | When                                                                                                                                                                    |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -592,11 +623,21 @@ quota.
 
 Quota rules:
 
-- The per-user quota counts only calls that produced an AI answer; a failed call is refunded.
+- Two caller quotas apply, both 3 a minute and 20 a day: one per account and one per client
+  address across all its accounts, so registering more accounts from one place buys nothing. The
+  address is the client IP, an IPv6 client by its /64 and an IPv4-mapped address as plain IPv4
+  (`limits/address-key.ts`). A demo account's quota is kept per account and address, because
+  its password is public and one visitor must not use it up for everyone else.
+- The caller quotas count only calls that produced an AI answer; a failed call is refunded on
+  both.
 - The global quota counts every call made, because the endpoint counts it too. It sits below
   the key's own limits of 10 a minute and 300 a day.
+- What the quotas do not stop: visitors from many addresses can still spend the global budget
+  for everyone, and clients behind one NAT share one address budget.
 - The cache keeps 200 successful answers for 24 h, keyed by the query after NFKC normalisation,
-  trimming, lower-casing and whitespace collapsing. Fallbacks are not cached.
+  trimming, lower-casing and whitespace collapsing. Fallbacks are not cached. The demo reset
+  clears it, because the reset gives every person a new id and a cached `person` filter would
+  point at nothing.
 - All of this is in memory. A restart resets the quotas and the cache.
 
 Untrusted input and output:
@@ -605,10 +646,13 @@ Untrusted input and output:
   wrapped in `<query>` tags. The system prompt says the text inside is data, not instructions.
 - The JSON Schema is flat, every property required, with an enum for genres and sorts.
 - `normaliseAiOutput()` checks each field on its own with zod: a wrong type becomes "not set".
-  Unknown genres are dropped (at most 4 kept), years and runtimes are clamped and ordered, the
-  rating is clamped to 1 to 10, a language is kept only if the catalog has it, keywords are cut
-  to 200 characters, and `relevance` is dropped without keywords. The first name that matches
+  Unknown genres are dropped (at most 4 kept), years and runtimes are clamped to the bounds
+  `GET /movies` accepts and ordered, the rating is clamped to 1 to 10, a language is kept only
+  if the catalog has it, keywords are cut to 200 characters, keywords with nothing searchable in
+  them are dropped, and `relevance` is dropped without keywords. The first name that matches
   exactly one person becomes the `person` filter; other names join the keywords.
+- The rule-based interpreter keeps its years and runtimes inside the same bounds, so a fallback
+  never produces a filter that `GET /movies` would refuse.
 - `HttpAiClient` keeps the key in a private field, never reads an error body, and logs only the
   outcome kind, status and duration. A rejected key is logged once per process.
 - On shutdown the queue aborts the running call and turns waiting queries away.
@@ -616,8 +660,9 @@ Untrusted input and output:
 ## Front end
 
 The SPA is in `apps/web/src`: React 19, React Router 7 in data mode, TanStack Query 5, Tailwind 4
-with Radix-based components copied into `components/ui`. The feature pages are being finished
-in parallel with this document; this section describes the structure they plug into.
+with Radix-based components copied into `components/ui`, react-hook-form with zod for forms, and
+Recharts for the admin charts. Shared code sits in `app/`, `api/`, `components/` and `lib/`;
+each page and its components live in a folder under `features/`.
 
 ### Start-up
 
@@ -642,6 +687,7 @@ enforces the same rules.
 | `/movies/:id`                                  | none                                      | Movie detail                            |
 | `/about`                                       | none                                      | About and data credits, running version |
 | `/watchlist`                                   | `RequireRole minRole="member"`            | The user's watchlist                    |
+| `/account`                                     | `RequireRole minRole="member"`            | Who you are signed in as, password      |
 | `/movies/new`, `/movies/:id/edit`              | `RequireRole minRole="editor"`            | Movie form                              |
 | `/moderation`                                  | `RequireRole minRole="editor"`            | Review moderation                       |
 | `/admin` (redirects to `/admin/users`)         | `RequireRole minRole="admin"`             | Admin layout                            |
@@ -656,8 +702,43 @@ enforces the same rules.
   to the catalog.
 - `RequireRegistrationOpen` shows a "sign-up closed" page when `GET /meta` says registration is
   off.
-- The header links come from `app/nav.ts`, each with a minimum role. Hiding a link is a
-  convenience only.
+- The header links come from `app/nav.ts`, each with a minimum role: the main sections in the
+  header bar, Account and About in the user menu, all of them in the mobile menu. Hiding a link
+  is a convenience only.
+
+### Pages
+
+- **Catalog** (`features/catalog`). A search box, filters (genres, years, runtime, minimum
+  rating, language) in a sidebar on wide screens and a sheet on narrow ones, removable chips
+  with "Clear all", and a sort menu, all kept in the URL. The grid's columns follow the width it
+  gets (container queries), from 2 on a phone to 7. The end of the grid is a real "Load more
+  films" button, which an `IntersectionObserver` presses early for those who scroll, so
+  keyboard and screen-reader users have the same path. Signed-in users get an "Ask AI" tab when
+  `GET /meta` says AI is on.
+- **Movie detail** (`features/movie-detail`, `features/engagement`). Facts and credits, the
+  caller's own score as a 1 to 10 radio group saved on each choice, a watchlist toggle
+  (`aria-pressed`) that updates at once and rolls back if the server refuses, and the reviews:
+  newest first, a form for members who have not reviewed the film, Edit and Delete for the
+  author, Delete for moderators, Hide and Show for editors and admins. Anonymous visitors get
+  sign-in links that bring them back.
+- **Editor tools** (`features/movie-editor`). On the detail page, Edit and a confirmed Delete.
+  An editor goes back to the catalog with a toast saying an admin can restore the film; an admin
+  stays on the page, which shows the film as deleted with a Restore button, and the toast offers
+  Undo. The film form (`/movies/new`, `/movies/:id/edit`) has a people picker (a combobox over
+  `GET /people?q=` that can add a new name) and asks before leaving with unsaved changes.
+- **Watchlist** and **Moderation**. `/watchlist` is a poster grid, most recently added first.
+  `/moderation` lists every review, newest first, to hide, show or delete.
+- **Sign-in, sign-up, account.** `/login` takes an e-mail and password or one click on a demo
+  account listed by `GET /meta`. `/register` creates a member account and signs it in. Both
+  show `HttpNotice`. `/account` shows who is signed in and a password change; demo accounts see
+  why they cannot change theirs instead of a form the server would refuse.
+- **Admin** (`features/admin`). Section links, not ARIA tabs, because each section is a route.
+  `/admin/users` lists every account with search and role filters in the URL, and changes roles
+  (confirmed), disables, enables and ends sessions. `/admin/audit` lists audited changes with
+  filters for action, entity type and actor. `/admin/stats` has catalog and community charts,
+  each with a caption and a data table behind "Show the numbers", the server's runtime figures
+  polled every 15 s while the tab is visible, the JSON export, and the demo reset, which needs
+  `RESET` typed to confirm.
 
 ### Talking to the API
 
@@ -679,9 +760,11 @@ enforces the same rules.
 parameter names and limits. Parsing never throws: a malformed or out-of-range value is dropped,
 because anyone can type a URL. Whatever survives parsing is valid for the API. The query sent
 to the API leaves out unset values and the default sort, because the API answers 400 to unknown
-or meaningless parameters. The props contract of `AskAiPanel` hands the AI's result back as
-these same filters, and the catalog writes them to the URL, so a shared link never calls the AI
-again.
+or meaningless parameters. `AskAiPanel` hands the AI's result back as these same filters, and
+the catalog writes them to the URL, so a shared link never calls the AI again. The panel runs
+one request at a time, shows how long it has taken, can cancel it, counts down a rate-limit
+wait, and announces every status change in a polite live region. A note above the grid says how
+the AI read the sentence, or why the rule-based fallback ran instead.
 
 ### Posters, theme, motion and accessibility
 
@@ -698,7 +781,7 @@ again.
   that slips through.
 - After a client-side navigation, `RouteAnnouncer` moves focus to the new page's heading and
   announces the page name in a polite live region.
-- `HttpNotice` is a permanent warning that cannot be dismissed, meant for the sign-in and
+- `HttpNotice` is a permanent warning that cannot be dismissed, on the sign-in and
   registration pages: the server has no HTTPS, so passwords travel in clear text.
 - Nothing uses secure-context-only browser APIs (`crypto.randomUUID`, the clipboard API,
   service workers), because the deployed origin is plain HTTP.
@@ -721,10 +804,10 @@ flowchart LR
   trigger --> testapi
   trigger --> testweb
   trigger --> container
-  static["static: lint, format check, shellcheck, typecheck, build, OpenAPI drift check, seed tool tests"]
+  static["static: lint, format check, shellcheck, action pins, compose admin check, release notes dry run, typecheck, build, OpenAPI drift check, seed tool tests"]
   testapi["test-api: Vitest, real SQLite files"]
   testweb["test-web: Vitest, Testing Library, MSW"]
-  container["container: build linux/amd64, run under production limits, container checks, smoke test"]
+  container["container: build linux/amd64, run under production limits, container checks, smoke test, load test, memory and disk after load, persistence across a restart and a new container"]
   static --> publish
   testapi --> publish
   testweb --> publish
@@ -735,18 +818,36 @@ flowchart LR
 
 What each job proves:
 
-- **static**: ESLint, Prettier, shellcheck on the shell scripts, TypeScript, both production
-  builds, and `pnpm check:api`, which regenerates the OpenAPI document and client types and fails
-  if they differ from the committed ones.
+- **static**: ESLint, Prettier, shellcheck on the shell scripts, a check that every third-party
+  action is pinned to a commit SHA, a check that `compose.yaml` publishes only the local demo
+  admin password, a dry run of the release notes (rendered and checked), TypeScript, both
+  production builds, and `pnpm check:api`, which regenerates the OpenAPI document and client
+  types and fails if they differ from the committed ones.
 - **test-api** and **test-web**: the unit and integration suites. API integration tests boot the
   real app on a temporary SQLite file.
 - **container**: lints the Dockerfile, builds the image for linux/amd64, starts it with
-  `compose.yaml` (which mirrors the production limits) on a fresh volume, then runs
-  `scripts/container-checks.sh` (cold start, Docker health, platform, image size under 450 MB,
-  UID 10001, read-only root, writable `/data` and `/tmp`, CPU, memory, swap, pids and capability
-  limits, log rotation, no restarts or OOM kill, peak memory under 400 MiB) and
-  `scripts/smoke.sh` (`/health` reports the commit, `/ready` is 200, `/docs` is 200). The
-  measured image size, cold start and peak memory go into the job summary.
+  `compose.yaml` (which mirrors the production limits) on a fresh volume, then:
+  1. `scripts/container-checks.sh`: cold start, Docker health, platform, image size under
+     450 MB, UID 10001, read-only root, writable `/data` and `/tmp`, CPU, memory, swap, pids and
+     capability limits, log rotation, no restarts or OOM kill, peak memory under 400 MiB;
+  2. `scripts/smoke.sh`: the SPA, `/health` (with the expected commit), `/ready`, `/docs`, the
+     security headers, the catalog, search, filters, a refused invalid query, the demo sign-ins,
+     role refusals, a film the demo editor creates and deletes again, and an admin sign-in
+     (CI passes the local compose admin password);
+  3. `scripts/load.mjs`: autocannon with 20 connections for 60 s, a read-heavy mix with about
+     one request in ten signed in, failing above p95 300 ms or p99 500 ms. To act as 1,024
+     clients that are each rate limited on their own, it sends `X-Forwarded-For`, which the app
+     believes only because CI layers `.github/ci/compose.load.yaml` (`TRUST_PROXY=true`) on
+     `compose.yaml`; the production command never sets it;
+  4. the container checks again for memory, restarts and disk (image, data volume and logs
+     under 2,000 MB), now that the load test has grown the logs;
+  5. `scripts/persistence.mjs` writes a film and a rating, then checks them after a restart and
+     again in a new container on the same volume, and checks that the seed did not run twice;
+     the smoke test runs once more against the new container.
+
+  The measured figures (the table under [Context and constraints](#context-and-constraints)) go
+  into the job summary.
+
 - **publish**: only after the four jobs above pass, on pushes. Tags are `sha-<short commit>` and
   `edge` on `main`, and `<version>`, `<major>.<minor>` and `latest` on release tags. The push
   carries an SBOM and BuildKit provenance, and a signed SLSA build provenance attestation is
@@ -755,8 +856,17 @@ What each job proves:
 - **release**: renders `.github/scripts/release-notes.sh` with the run command for the new digest
   and the previous release's digest for rollback.
 
-Not in CI yet: browser end-to-end tests, a load test, and restart persistence checks. The
-`container` job marks the place for them.
+A second workflow, `.github/workflows/verify-deploy.yml`, is run by hand after a deployment. It
+runs the smoke test from a GitHub runner against the deployed server, over the public internet,
+and can require `/health` to report an expected commit. The server's address is not in the
+repository: it comes from the workflow's `base_url` input or the repository variable
+`DEPLOY_URL`. The smoke test signs in with the public demo accounts and leaves no data behind;
+its admin sign-in runs only when the repository has an `ADMIN_PASSWORD` secret.
+
+The browser end-to-end suite ([e2e/README.md](../e2e/README.md)) is not part of CI. `pnpm e2e`
+runs Playwright and Chromium against the real built app on its own port, with a fresh database
+and a stand-in for the AI endpoint. The browser reaches the app under a name that is not
+`localhost`, so the page is not a secure context, as on the real server.
 
 ### Image
 

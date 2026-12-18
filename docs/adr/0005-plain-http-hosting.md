@@ -36,10 +36,16 @@ Headers ([security-headers.ts](../../apps/api/src/platform/security-headers.ts),
 
 - CSP with `script-src 'self'`: no inline script anywhere. The theme is set before the first
   paint by an external file, [theme-init.js](../../apps/web/public/theme-init.js), instead of an
-  inline script. `style-src` allows `'unsafe-inline'` for React and Radix inline styles;
-  `img-src` allows `https:` for the hotlinked posters.
+  inline script. `style-src` allows `'unsafe-inline'` for React and Radix inline styles.
+  `img-src` allows `'self'`, `data:` and the two Wikimedia hosts the posters come from
+  (`upload.wikimedia.org`, `thumb.wikimedia.org`). The API accepts poster URLs only on those
+  hosts ([domain.ts](../../apps/api/src/common/domain.ts)), so the public editor account cannot
+  plant an image on another host that logs every visitor.
 - `X-Frame-Options: DENY`, `frame-ancestors 'none'`, `Referrer-Policy: no-referrer`,
   `Cross-Origin-Resource-Policy: same-origin`.
+- `Cache-Control: no-store` on every response under `/api`, errors included
+  ([app.setup.ts](../../apps/api/src/app.setup.ts)): answers depend on the session, and no
+  browser or proxy on the way may keep them.
 - No HSTS, COOP or Origin-Agent-Cluster on HTTP: browsers ignore them there and warn in the
   console. HSTS (this host only) and `upgrade-insecure-requests` are added when
   `COOKIE_SECURE=true`.
@@ -70,5 +76,5 @@ Costs:
 - `X-Requested-With` must be sent by every non-browser client too (curl examples include it).
 - Browsers flag the login form as "not secure".
 - End-to-end tests must target a non-localhost address, because browsers treat `localhost` as a
-  secure context and would hide differences. The CI job notes this; the e2e suite does not
-  exist yet.
+  secure context and would hide differences. The Playwright suite
+  ([e2e/README.md](../../e2e/README.md)) opens the app under a test host name for that reason.
