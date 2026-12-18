@@ -1,7 +1,9 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { testUsers } from '@/test/fixtures';
+import { makeMovieDetail, makePage, testUsers } from '@/test/fixtures';
+import { mockApi } from '@/test/msw';
 import { renderApp } from '@/test/render';
+import { server } from '@/test/server';
 
 function heading() {
   return screen.findByRole('heading', { level: 1 });
@@ -71,8 +73,12 @@ describe('route guards', () => {
   });
 
   it('shows public pages to everyone', async () => {
+    server.use(
+      mockApi.get('/api/v1/movies/{id}', () => makeMovieDetail({ id: 42, title: 'Film 42' })),
+      mockApi.get('/api/v1/movies/{id}/reviews', () => makePage([])),
+    );
     renderApp({ route: '/movies/42' });
-    expect(await heading()).toHaveTextContent('Film 42');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Film 42' })).toBeInTheDocument();
   });
 
   it('shows the 404 page for unknown URLs', async () => {
