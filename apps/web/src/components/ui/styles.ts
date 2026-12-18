@@ -1,18 +1,20 @@
 /**
  * Class strings shared by the Radix-based primitives. Enter and exit animations come from
  * tw-animate-css and are prefixed with `motion-safe:`, so they only run when the user has not
- * asked for reduced motion (Radix then unmounts the element immediately).
+ * asked for reduced motion (Radix then unmounts the element immediately). `overlay-motion`
+ * (global.css) gives them all the same motion tokens.
  */
 
 /** Dimmed backdrop behind dialogs and sheets. */
 export const overlayClasses = [
-  'fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]',
+  'fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px] overlay-motion',
   'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0',
   'motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0',
 ].join(' ');
 
 /** Floating panels anchored to a trigger: menus, popovers, select lists, tooltips. */
 export const floatingMotionClasses = [
+  'overlay-motion',
   'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95',
   'motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95',
   'motion-safe:data-[side=bottom]:slide-in-from-top-2 motion-safe:data-[side=top]:slide-in-from-bottom-2',

@@ -53,8 +53,8 @@ function SheetContent({
         data-slot="sheet-content"
         className={cn(
           'fixed z-50 flex flex-col gap-4 overflow-y-auto border-border bg-popover text-popover-foreground shadow-overlay',
-          'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:duration-300',
-          'motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:duration-200',
+          'overlay-motion motion-safe:data-[state=open]:animate-in',
+          'motion-safe:data-[state=closed]:animate-out',
           sideClasses[side],
           className,
         )}

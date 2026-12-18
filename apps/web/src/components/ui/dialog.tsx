@@ -35,6 +35,7 @@ const dialogContentClasses = [
   'fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4',
   'max-h-[calc(100dvh-2rem)] overflow-y-auto',
   'rounded-xl border border-border border-t-2 border-t-primary bg-popover p-6 text-popover-foreground shadow-overlay',
+  'overlay-motion',
   'motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95',
   'motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95',
 ].join(' ');
