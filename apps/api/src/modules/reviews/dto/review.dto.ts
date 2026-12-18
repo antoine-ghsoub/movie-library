@@ -1,33 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, ValidateBy, type ValidationArguments } from 'class-validator';
+import { IsIn, IsOptional, IsString } from 'class-validator';
 import { REVIEW_STATUSES, type ReviewStatus } from '../../../common/domain.js';
 import { PageOf, PageQueryDto } from '../../../common/pagination/page.js';
+import { CodePointLength } from '../../../common/validation/decorators.js';
 import { MovieRefDto } from '../../movies/dto/movie.dto.js';
 import { normaliseReviewBody } from '../review-body.js';
 
 export const MAX_REVIEW_LENGTH = 4000;
-
-/**
- * String length counted in Unicode code points: the unit of SQLite's length(), which the
- * `reviews_body_length` CHECK uses, and of JSON Schema's maxLength. class-validator's @Length counts
- * an emoji with a variation selector (❤️) as one character where SQLite counts two, so a body could
- * pass @Length and then fail the CHECK with a 500.
- */
-function CodePointLength(min: number, max: number): PropertyDecorator {
-  return ValidateBy({
-    name: 'codePointLength',
-    constraints: [min, max],
-    validator: {
-      validate: (value: unknown) => {
-        const length = typeof value === 'string' ? Array.from(value).length : -1;
-        return length >= min && length <= max;
-      },
-      defaultMessage: (args?: ValidationArguments) =>
-        `${args?.property ?? 'value'} must be from ${min} to ${max} characters long`,
-    },
-  });
-}
 
 export class ReviewAuthorDto {
   @ApiProperty({ example: 7 })

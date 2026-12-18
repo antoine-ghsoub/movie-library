@@ -28,6 +28,35 @@ export function ToArray(): PropertyDecorator {
 }
 
 /**
+ * String length counted in Unicode code points: the unit of SQLite's length(), which the length
+ * CHECK constraints use, and of JSON Schema's minLength and maxLength. class-validator's @Length
+ * counts an emoji with a variation selector (❤️) as one character where SQLite counts two, so a
+ * value could pass @Length and then fail a CHECK with a 500. Use this on every string column
+ * whose length a CHECK constrains.
+ */
+export function CodePointLength(
+  min: number,
+  max: number,
+  options?: ValidationOptions,
+): PropertyDecorator {
+  return ValidateBy(
+    {
+      name: 'codePointLength',
+      constraints: [min, max],
+      validator: {
+        validate: (value: unknown) => {
+          const length = typeof value === 'string' ? Array.from(value).length : -1;
+          return length >= min && length <= max;
+        },
+        defaultMessage: (args?: ValidationArguments) =>
+          `${args?.property ?? 'value'} must be from ${min} to ${max} characters long`,
+      },
+    },
+    options,
+  );
+}
+
+/**
  * Integer year from 1888 to five years after the current year. The upper bound is computed when
  * the value is validated, so a long-running server does not freeze it at its start date.
  */

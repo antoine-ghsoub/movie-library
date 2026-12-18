@@ -10,7 +10,6 @@ import {
   IsOptional,
   IsString,
   IsUrl,
-  Length,
   Max,
   MaxLength,
   Min,
@@ -24,6 +23,7 @@ import {
   type GenreSlug,
 } from '../../../common/domain.js';
 import {
+  CodePointLength,
   ExclusiveWith,
   IsPosterUrl,
   IsReleaseYear,
@@ -55,7 +55,7 @@ export class CreditInputDto {
   @ValidateIf((credit: CreditInputDto) => credit.name !== undefined || credit.id === undefined)
   @Trim()
   @IsString()
-  @Length(1, 200)
+  @CodePointLength(1, 200)
   name?: string;
 }
 
@@ -64,14 +64,14 @@ export class CreateMovieDto {
   @ApiProperty({ minLength: 1, maxLength: 200, example: 'Arrival' })
   @Trim()
   @IsString()
-  @Length(1, 200)
+  @CodePointLength(1, 200)
   title!: string;
 
   @ApiPropertyOptional({ type: String, nullable: true, minLength: 1, maxLength: 200 })
   @IsOptional()
   @Trim()
   @IsString()
-  @Length(1, 200)
+  @CodePointLength(1, 200)
   originalTitle?: string | null;
 
   @ApiProperty({
@@ -92,7 +92,7 @@ export class CreateMovieDto {
   @ApiProperty({ minLength: 1, maxLength: 5000, example: 'A linguist works with the military.' })
   @Trim()
   @IsString()
-  @Length(1, 5000)
+  @CodePointLength(1, 5000)
   overview!: string;
 
   @ApiPropertyOptional({
@@ -120,7 +120,7 @@ export class CreateMovieDto {
   @IsOptional()
   @Trim()
   @IsString()
-  @Length(1, 40)
+  @CodePointLength(1, 40)
   language?: string | null;
 
   @ApiPropertyOptional({
@@ -133,7 +133,7 @@ export class CreateMovieDto {
   @IsOptional()
   @Trim()
   @IsString()
-  @Length(1, 60)
+  @CodePointLength(1, 60)
   country?: string | null;
 
   @ApiProperty({

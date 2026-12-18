@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
-import { NormaliseEmail, Trim } from '../../../common/validation/decorators.js';
+import { CodePointLength, NormaliseEmail, Trim } from '../../../common/validation/decorators.js';
 import { UserDto } from './user.dto.js';
 
 export const MIN_PASSWORD_LENGTH = 10;
@@ -16,7 +16,7 @@ export class RegisterDto {
   @ApiProperty({ minLength: 1, maxLength: 50, example: 'Ada' })
   @Trim()
   @IsString()
-  @Length(1, 50)
+  @CodePointLength(1, 50)
   displayName!: string;
 
   @ApiProperty({
