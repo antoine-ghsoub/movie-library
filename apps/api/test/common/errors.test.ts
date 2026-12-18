@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anonymous } from '../helpers/agents.js';
 import { createTestApp, type TestApp } from '../helpers/create-test-app.js';
+import { captureLogs } from '../search/capture-logs.js';
 import { ProbeModule } from './probe.module.js';
 
 const PROBE = '/api/v1/probe';
@@ -95,6 +96,29 @@ describe('errors and request IDs', () => {
 
     expect(response.body).toMatchObject({ status: 409, title: 'Conflict' });
     expect(JSON.stringify(response.body)).not.toMatch(/UNIQUE|users|email|insert/i);
+  });
+
+  it('maps a CHECK violation to a generic 400 and logs the constraint at warn level', async () => {
+    const logs = captureLogs();
+    let response: request.Response;
+    try {
+      response = await anonymous(t).post(`${PROBE}/check-violation`).expect(400);
+    } finally {
+      logs.stop();
+    }
+
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.body).toEqual({
+      type: 'about:blank',
+      title: 'Bad Request',
+      status: 400,
+      detail: 'The request does not satisfy a data constraint.',
+      instance: `${PROBE}/check-violation`,
+      requestId: response.headers['x-request-id'],
+    });
+    expect(logs.lines).toEqual([
+      expect.stringMatching(/^warn CHECK constraint users_display_name_length failed in request /),
+    ]);
   });
 
   it('turns unexpected errors into an opaque 500', async () => {

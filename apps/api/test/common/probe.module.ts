@@ -95,6 +95,16 @@ class ProbeController {
     this.database.db.insert(users).values(user).run();
   }
 
+  /** Input no DTO checked, refused by the users_display_name_length CHECK. */
+  @Post('check-violation')
+  @Public()
+  postCheckViolation() {
+    this.database.db
+      .insert(users)
+      .values({ email: 'blank@test.local', displayName: '', passwordHash: 'x' })
+      .run();
+  }
+
   @Get('throttled')
   @Public()
   @Throttle({ default: { limit: 2, ttl: 60_000 } })

@@ -2,7 +2,7 @@ import { Catch, Logger, type ArgumentsHost, type ExceptionFilter } from '@nestjs
 import type { Response } from 'express';
 import type { AppRequest } from './app-request.js';
 import { ProblemException } from './problem.exception.js';
-import { toProblem } from './to-problem.js';
+import { toProblem, violatedCheckConstraint } from './to-problem.js';
 
 /**
  * Global exception filter: every error leaves the API as `application/problem+json` (RFC 9457).
@@ -29,6 +29,14 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       this.logger.error(
         `Unhandled error in request ${problem.requestId}`,
         exception instanceof Error ? exception.stack : String(exception),
+      );
+    }
+    const constraint = violatedCheckConstraint(exception);
+    if (constraint !== undefined) {
+      // A 400 for the client, but a validation gap in a DTO: the name says which rule to add.
+      this.logger.warn(
+        `CHECK constraint ${constraint} failed in request ${problem.requestId}: ` +
+          'a DTO let invalid input through',
       );
     }
 

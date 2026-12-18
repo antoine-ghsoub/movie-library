@@ -10,7 +10,7 @@ import Database from 'better-sqlite3';
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { describe, expect, it } from 'vitest';
 import { ProblemException } from './problem.exception.js';
-import { isUniqueViolation, toProblem } from './to-problem.js';
+import { isUniqueViolation, toProblem, violatedCheckConstraint } from './to-problem.js';
 
 const request = { instance: '/api/v1/movies', requestId: 'req-1' };
 
@@ -33,7 +33,14 @@ const uniqueError = () =>
 const primaryKeyError = () =>
   sqliteError('CREATE TABLE t (id INTEGER PRIMARY KEY)', 'INSERT INTO t VALUES (1), (1)');
 const checkError = () =>
+  sqliteError(
+    'CREATE TABLE t (title TEXT, CONSTRAINT t_title_length CHECK (length(title) <= 3))',
+    "INSERT INTO t VALUES ('secret title')",
+  );
+const unnamedCheckError = () =>
   sqliteError('CREATE TABLE t (n INTEGER CHECK (n > 0))', 'INSERT INTO t VALUES (0)');
+const notNullError = () =>
+  sqliteError('CREATE TABLE t (n INTEGER NOT NULL)', 'INSERT INTO t VALUES (NULL)');
 
 describe('toProblem', () => {
   it('maps a ProblemException with its field errors and type', () => {
@@ -110,8 +117,34 @@ describe('toProblem', () => {
     expect(toProblem(wrapped, request).status).toBe(409);
   });
 
+  it('maps an SQLite CHECK violation to a 400 with a generic detail', () => {
+    for (const error of [checkError(), new DrizzleQueryError('insert', [], checkError())]) {
+      const problem = toProblem(error, request);
+
+      expect(problem).toEqual({
+        type: 'about:blank',
+        title: 'Bad Request',
+        status: 400,
+        detail: 'The request does not satisfy a data constraint.',
+        instance: '/api/v1/movies',
+        requestId: 'req-1',
+      });
+      expect(JSON.stringify(problem)).not.toMatch(/CHECK|t_title_length|secret|INSERT/);
+    }
+  });
+
+  it('names the violated CHECK constraint for the log, and nothing else', () => {
+    expect(violatedCheckConstraint(checkError())).toBe('t_title_length');
+    expect(violatedCheckConstraint(new DrizzleQueryError('insert', [], checkError()))).toBe(
+      't_title_length',
+    );
+    expect(violatedCheckConstraint(unnamedCheckError())).toBe('n > 0');
+    expect(violatedCheckConstraint(uniqueError())).toBeUndefined();
+    expect(violatedCheckConstraint(new Error('CHECK constraint failed: fake'))).toBeUndefined();
+  });
+
   it('turns other database errors and unknown values into an opaque 500', () => {
-    for (const error of [checkError(), new Error('secret path /data/app.db'), 'a string', null]) {
+    for (const error of [notNullError(), new Error('secret path /data/app.db'), 'a string', null]) {
       const problem = toProblem(error, request);
 
       expect(problem).toEqual({
