@@ -4,7 +4,9 @@
   "compilerOptions": {
     "noEmit": false,
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // Lets `node --enable-source-maps` report stack traces with TypeScript line numbers.
+    "sourceMap": true
   },
   "include": ["src"],
   "exclude": ["src/**/*.test.ts"]

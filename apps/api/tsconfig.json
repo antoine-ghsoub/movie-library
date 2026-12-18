@@ -11,8 +11,7 @@
     "experimentalDecorators": true,
     "emitDecoratorMetadata": true,
 
-    "sourceMap": true,
-    "outDir": "dist",
+    // Type checking only (editor, `pnpm typecheck`). tsconfig.build.json emits dist/.
     "noEmit": true
   },
   "include": ["src", "test", "vitest.config.ts"]
