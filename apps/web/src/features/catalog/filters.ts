@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { queryKeys } from '@/api/queries';
 import {
   GENRE_SLUGS,
@@ -105,49 +104,46 @@ function isGenreSlug(value: string): value is GenreSlug {
   return GENRE_ORDER.has(value);
 }
 
-/** An optional field: anything invalid becomes undefined instead of an error. */
-function lenient<T extends z.ZodType>(schema: T) {
-  return schema.optional().catch(undefined);
+function isSortOption(value: string): value is SortOption {
+  return (SORT_OPTIONS as readonly string[]).includes(value);
 }
 
-/** Digits only, so "1e3", "0x10" or " 42" are not read as numbers. */
-const integerIn = (min: number, max: number) =>
-  lenient(
-    z
-      .string()
-      .regex(/^\d{1,9}$/)
-      .transform(Number)
-      .pipe(z.number().int().min(min).max(max)),
-  );
+// Each reader returns undefined for anything it cannot use. Plain functions rather than a
+// schema library: these rules are short, and this code ships with the landing page.
 
-const filtersSchema = z.object({
-  q: z
-    .string()
-    .trim()
-    .transform((value) => value.slice(0, MAX_QUERY_LENGTH).trim())
-    .catch(''),
-  genre: z
-    .array(z.string())
-    .catch([])
-    .transform((values) =>
-      [...new Set(values.map((value) => value.trim().toLowerCase()))]
-        .filter(isGenreSlug)
-        .sort((a, b) => (GENRE_ORDER.get(a) ?? 0) - (GENRE_ORDER.get(b) ?? 0)),
-    ),
-  yearFrom: integerIn(YEAR_RANGE.min, YEAR_RANGE.max),
-  yearTo: integerIn(YEAR_RANGE.min, YEAR_RANGE.max),
-  runtimeMin: integerIn(RUNTIME_RANGE.min, RUNTIME_RANGE.max),
-  runtimeMax: integerIn(RUNTIME_RANGE.min, RUNTIME_RANGE.max),
-  minRating: lenient(
-    z.coerce
-      .number()
-      .transform((value) => Math.round(value * 10) / 10)
-      .pipe(z.number().gt(0).max(10)),
-  ),
-  language: lenient(z.string().trim().min(1).max(MAX_LANGUAGE_LENGTH)),
-  person: integerIn(1, Number.MAX_SAFE_INTEGER),
-  sort: lenient(z.enum(SORT_OPTIONS)),
-});
+/** Digits only, so "1e3", "0x10" or " 42" are not read as numbers. */
+function readInteger(raw: string | undefined, min: number, max: number): number | undefined {
+  if (raw === undefined || !/^\d{1,9}$/.test(raw)) return undefined;
+  const value = Number(raw);
+  return value >= min && value <= max ? value : undefined;
+}
+
+/** Any number form ("7", "7.25", " 8 "), rounded to one decimal, above 0 and at most 10. */
+function readRating(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = Math.round(Number(raw) * 10) / 10;
+  return Number.isFinite(value) && value > 0 && value <= 10 ? value : undefined;
+}
+
+function readQuery(raw: string): string {
+  return raw.trim().slice(0, MAX_QUERY_LENGTH).trim();
+}
+
+/** Known slugs only, lower-cased, each once, in the API's order. */
+function readGenres(raw: string[]): GenreSlug[] {
+  return [...new Set(raw.map((value) => value.trim().toLowerCase()))]
+    .filter(isGenreSlug)
+    .sort((a, b) => (GENRE_ORDER.get(a) ?? 0) - (GENRE_ORDER.get(b) ?? 0));
+}
+
+function readLanguage(raw: string | undefined): string | undefined {
+  const value = raw?.trim();
+  return value && value.length <= MAX_LANGUAGE_LENGTH ? value : undefined;
+}
+
+function readSort(raw: string | undefined): SortOption | undefined {
+  return raw !== undefined && isSortOption(raw) ? raw : undefined;
+}
 
 /** Swaps a reversed range ("from 2000 to 1990") instead of dropping it: the intent is clear. */
 function orderRange(from: number | undefined, to: number | undefined) {
@@ -160,18 +156,18 @@ export function parseFilters(input: URLSearchParams | string): CatalogFilters {
   // Repeated scalar parameters keep the first value; empty strings count as missing.
   const first = (name: string) => params.get(name) || undefined;
 
-  const parsed = filtersSchema.parse({
-    q: params.get('q') ?? '',
-    genre: params.getAll('genre'),
-    yearFrom: first('yearFrom'),
-    yearTo: first('yearTo'),
-    runtimeMin: first('runtimeMin'),
-    runtimeMax: first('runtimeMax'),
-    minRating: first('minRating'),
-    language: first('language'),
-    person: first('person'),
-    sort: first('sort'),
-  });
+  const parsed = {
+    q: readQuery(params.get('q') ?? ''),
+    genre: readGenres(params.getAll('genre')),
+    yearFrom: readInteger(first('yearFrom'), YEAR_RANGE.min, YEAR_RANGE.max),
+    yearTo: readInteger(first('yearTo'), YEAR_RANGE.min, YEAR_RANGE.max),
+    runtimeMin: readInteger(first('runtimeMin'), RUNTIME_RANGE.min, RUNTIME_RANGE.max),
+    runtimeMax: readInteger(first('runtimeMax'), RUNTIME_RANGE.min, RUNTIME_RANGE.max),
+    minRating: readRating(first('minRating')),
+    language: readLanguage(first('language')),
+    person: readInteger(first('person'), 1, Number.MAX_SAFE_INTEGER),
+    sort: readSort(first('sort')),
+  };
 
   const [yearFrom, yearTo] = orderRange(parsed.yearFrom, parsed.yearTo);
   const [runtimeMin, runtimeMax] = orderRange(parsed.runtimeMin, parsed.runtimeMax);
