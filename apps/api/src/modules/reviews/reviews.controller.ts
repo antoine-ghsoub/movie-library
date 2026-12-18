@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
 import {
   Body,
   Controller,
@@ -6,7 +5,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  NotImplementedException,
   Param,
   Patch,
   Post,
@@ -33,11 +31,14 @@ import {
   ReviewModerationDto,
   ReviewPage,
 } from './dto/review.dto.js';
+import { ReviewsService } from './reviews.service.js';
 
 /** Reviews of a movie, the author's own edits, and the editors' moderation queue. */
 @ApiTags('reviews')
 @Controller()
 export class ReviewsController {
+  constructor(private readonly reviews: ReviewsService) {}
+
   @Get('movies/:id/reviews')
   @Public()
   @ApiOperation({
@@ -51,7 +52,7 @@ export class ReviewsController {
     @Query() query: PageQueryDto,
     @CurrentUser() user: AuthUser | null,
   ): ReviewPage {
-    throw new NotImplementedException();
+    return this.reviews.listForMovie(movieId, query, user);
   }
 
   @Post('movies/:id/reviews')
@@ -64,7 +65,7 @@ export class ReviewsController {
     @Body() body: ReviewInputDto,
     @CurrentUser() user: AuthUser,
   ): ReviewDto {
-    throw new NotImplementedException();
+    return this.reviews.create(movieId, body.body, user);
   }
 
   @Patch('reviews/:id')
@@ -77,7 +78,7 @@ export class ReviewsController {
     @Body() body: ReviewInputDto,
     @CurrentUser() user: AuthUser,
   ): ReviewDto {
-    throw new NotImplementedException();
+    return this.reviews.update(id, body.body, user);
   }
 
   @Delete('reviews/:id')
@@ -94,7 +95,7 @@ export class ReviewsController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): void {
-    throw new NotImplementedException();
+    this.reviews.delete(id, user, requestId);
   }
 
   @Patch('reviews/:id/moderation')
@@ -108,7 +109,7 @@ export class ReviewsController {
     @CurrentUser() user: AuthUser,
     @RequestId() requestId: string,
   ): ReviewDto {
-    throw new NotImplementedException();
+    return this.reviews.moderate(id, body.status, user, requestId);
   }
 
   @Get('moderation/reviews')
@@ -120,6 +121,6 @@ export class ReviewsController {
     @Query() query: ModerationQueryDto,
     @CurrentUser() user: AuthUser,
   ): ModerationReviewPage {
-    throw new NotImplementedException();
+    return this.reviews.moderationQueue(query, user);
   }
 }
