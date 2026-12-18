@@ -21,3 +21,8 @@ test-results/
 *.log
 .DS_Store
 Thumbs.db
+
+# Local planning notes and message drafts: never part of the repository.
+/PLAN.md
+/NOTES-*.md
+/REPLY-TO-*.md
