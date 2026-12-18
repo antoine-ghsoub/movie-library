@@ -1,0 +1,64 @@
+# Runs the production image locally under the same limits and hardening as the target server:
+#
+#   docker compose up --build          then open http://localhost:4100
+#   docker compose down                stop (add --volumes to also delete the data)
+#
+# Every setting below mirrors the production `docker run` command (scripts/run-command.sh), so
+# what works here works there. CI starts this same file with the image it just built
+# (IMAGE=... docker compose up --no-build) and checks the limits with scripts/container-checks.sh.
+name: movielib
+
+services:
+  movielib:
+    platform: linux/amd64
+    build:
+      context: .
+      args:
+        # Shown by GET /health. Local builds have no CI metadata; for a traceable local build:
+        #   GIT_SHA=$(git rev-parse HEAD) docker compose up --build
+        APP_VERSION: ${APP_VERSION:-0.0.0-local}
+        GIT_SHA: ${GIT_SHA:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    image: ${IMAGE:-movielib:local}
+    # Same name as on the server, so `docker logs movielib` and `docker exec movielib ...` from
+    # the runbook work unchanged.
+    container_name: movielib
+    init: true
+    user: '10001:10001'
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    cpus: 1.0
+    mem_limit: 512m
+    # Equal to mem_limit: no swap, as on the server.
+    memswap_limit: 512m
+    pids_limit: 128
+    ports:
+      - '4100:4100'
+    volumes:
+      - movielib-data:/data
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    environment:
+      # Passed through from your shell when set, left unset otherwise (the app then falls back
+      # to its defaults, for example the built-in fake AI adapter when AI_API_URL is unset).
+      AI_API_URL:
+      AI_API_KEY:
+      REGISTRATION_ENABLED:
+      POSTERS:
+      # For local review only: a known admin password, shown on the login page as a one-click
+      # demo login (ADMIN_PASSWORD_PUBLIC). The real server sets its own ADMIN_PASSWORD and never
+      # sets ADMIN_PASSWORD_PUBLIC. If you pass a password of your own here, also pass
+      # ADMIN_PASSWORD_PUBLIC=false, or the app will show it on the login page.
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-demo-admin-1}
+      ADMIN_PASSWORD_PUBLIC: ${ADMIN_PASSWORD_PUBLIC:-true}
+
+volumes:
+  movielib-data:
