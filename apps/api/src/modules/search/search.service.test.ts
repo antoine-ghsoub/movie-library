@@ -45,9 +45,13 @@ describe('SearchService when the AI waiting line turns a query away', () => {
     vi.useRealTimers();
   });
 
-  /** One query per user, so that no user quota is involved. */
+  /** One query per user and per address, so that no user or address quota is involved. */
   const ask = (index: number): Promise<InterpretOutcome> =>
-    service.interpret(`westerns ${index}`, index);
+    service.interpret(`westerns ${index}`, {
+      userId: index,
+      isDemo: false,
+      addressKey: `192.0.2.${index}`,
+    });
 
   const busyAnswer = {
     kind: 'answer',
