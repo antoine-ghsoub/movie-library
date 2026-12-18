@@ -15,6 +15,8 @@ import {
   watchlistItems,
   type MovieRow,
 } from '../../db/schema.js';
+import type { HiddenReviewAccess } from '../reviews/reviews.policy.js';
+import { visibleWith } from '../reviews/reviews.repository.js';
 import type { MovieListFilters, MovieListPlan } from './movie-list-plan.js';
 import { buildCountQuery, buildPageQuery } from './movie-list-sql.js';
 
@@ -208,11 +210,12 @@ export class MoviesRepository {
     return row?.score ?? null;
   }
 
-  visibleReviewCount(movieId: number): number {
+  /** The movie's reviews that `access` lets the caller see, as the review list counts them. */
+  reviewCount(movieId: number, access: HiddenReviewAccess): number {
     const row = this.database.db
       .select({ total: count() })
       .from(reviews)
-      .where(and(eq(reviews.movieId, movieId), eq(reviews.status, 'visible')))
+      .where(and(eq(reviews.movieId, movieId), visibleWith(access)))
       .get();
     return row?.total ?? 0;
   }

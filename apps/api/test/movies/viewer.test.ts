@@ -81,6 +81,31 @@ describe('viewer-specific movie fields', () => {
     });
   });
 
+  // Ann wrote the visible review, Bob the hidden one.
+  const callers = {
+    'an anonymous visitor': () => anonymous(t),
+    'the author of the visible review': () => loginAs(t, ann),
+    'the author of the hidden review': () => loginAs(t, bob),
+    'another member': () => loginAs(t, 'member'),
+    'an editor': () => loginAs(t, 'editor'),
+  };
+
+  it.each([
+    ['an anonymous visitor', 1],
+    ['the author of the visible review', 1],
+    ['the author of the hidden review', 2],
+    ['another member', 1],
+    ['an editor', 2],
+  ] as const)('counts for %s the reviews the review list shows', async (caller, expected) => {
+    const agent = callers[caller]();
+
+    const detail = await agent.get(`/api/v1/movies/${watched.id}`).expect(200);
+    const list = await agent.get(`/api/v1/movies/${watched.id}/reviews`).expect(200);
+
+    expect(detail.body.reviewCount).toBe(list.body.total);
+    expect(detail.body.reviewCount).toBe(expected);
+  });
+
   it('is a 404 for a movie that does not exist, and a 400 for a malformed id', async () => {
     const missing = await anonymous(t).get('/api/v1/movies/999999').expect(404);
     const malformed = await anonymous(t).get('/api/v1/movies/abc').expect(400);

@@ -62,8 +62,11 @@ function after(position: ReviewPosition | null): SQL | undefined {
     : sql`(${reviews.createdAt}, ${reviews.id}) < (${position.createdAtMs}, ${position.id})`;
 }
 
-/** The WHERE condition for the reviews policy's hiddenReviewAccess(). */
-function visibleWith(access: HiddenReviewAccess): SQL | undefined {
+/**
+ * The WHERE condition for the reviews policy's hiddenReviewAccess(). Exported for the movie
+ * detail's review count, which must agree with the review list.
+ */
+export function visibleWith(access: HiddenReviewAccess): SQL | undefined {
   if (access.all) {
     return undefined;
   }

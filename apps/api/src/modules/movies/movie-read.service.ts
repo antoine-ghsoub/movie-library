@@ -10,6 +10,7 @@ import {
   type PersonRef,
 } from './movies.repository.js';
 import { roundRatingAvg } from '../ratings/rating-aggregate.js';
+import { hiddenReviewAccess } from '../reviews/reviews.policy.js';
 
 /** What a card needs besides the movie row, loaded for a whole page at once. */
 interface CardData {
@@ -67,7 +68,8 @@ export class MovieReadService {
       wikipediaUrl: movie.wikipediaUrl,
       imdbId: movie.imdbId,
       myRating: viewer ? this.repository.scoreOf(viewer.id, movie.id) : null,
-      reviewCount: this.repository.visibleReviewCount(movie.id),
+      // The same rule as the review list, so this equals that list's `total` for every caller.
+      reviewCount: this.repository.reviewCount(movie.id, hiddenReviewAccess(viewer)),
       createdAt: movie.createdAt.toISOString(),
       updatedAt: movie.updatedAt.toISOString(),
       deletedAt: movie.deletedAt?.toISOString() ?? null,

@@ -92,7 +92,12 @@ export class MovieDetailDto extends MovieSummaryDto {
   })
   myRating!: number | null;
 
-  @ApiProperty({ description: 'Number of visible reviews.', example: 3 })
+  @ApiProperty({
+    description:
+      'Number of reviews the caller can see, the `total` of the movie review list: the visible ' +
+      "ones, plus the caller's own hidden ones, or every hidden one for editors and admins.",
+    example: 3,
+  })
   reviewCount!: number;
 
   @ApiProperty({ format: 'date-time', example: '2026-12-18T10:00:00.000Z' })

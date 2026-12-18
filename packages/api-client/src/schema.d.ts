@@ -1145,7 +1145,7 @@ export interface components {
             /** @example 12 */
             ratingCount: number;
             /**
-             * @description Number of visible reviews.
+             * @description Number of reviews the caller can see, the `total` of the movie review list: the visible ones, plus the caller's own hidden ones, or every hidden one for editors and admins.
              * @example 3
              */
             reviewCount: number;
