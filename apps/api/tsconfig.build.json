@@ -1,0 +1,11 @@
+{
+  // Production build: compiles src/ (without tests) to dist/, so `node dist/main.js` runs the API.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

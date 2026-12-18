@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Native Node ESM: relative imports must end in `.js` (the name of the compiled file).
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+
+    // NestJS dependency injection reads constructor parameter types at runtime.
+    // These two options make TypeScript emit them (`design:paramtypes` metadata).
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+
+    "sourceMap": true,
+    "outDir": "dist",
+    "noEmit": true
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}
