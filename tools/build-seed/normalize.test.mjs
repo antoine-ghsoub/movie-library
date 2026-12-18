@@ -92,6 +92,7 @@ describe('exclusionReason', () => {
   const facts = (overrides) => ({
     class: new Map([['Q11424', 'film']]),
     genre: new Map(),
+    country: new Map(),
     durations: [],
     ...overrides,
   });
@@ -110,11 +111,29 @@ describe('exclusionReason', () => {
   test('does not mistake "serial killer film" for a film serial', () => {
     assert.equal(exclusionReason(facts({ genre: new Map([['Q1', 'serial killer film']]) })), null);
   });
+
+  test('keeps mainstream films that Wikidata tags as erotic', () => {
+    const genre = new Map([['Q1', 'erotic film'], ['Q2', 'erotic thriller'], ['Q3', 'sexploitation film']]);
+    assert.equal(exclusionReason(facts({ genre })), null);
+    assert.equal(exclusionReason(facts({ genre: new Map([['Q4', 'softcore pornography']]) })), 'adult content');
+  });
+
+  test('drops Nazi-state propaganda but keeps other propaganda films', () => {
+    const genre = new Map([['Q1', 'propaganda film']]);
+    assert.equal(exclusionReason(facts({ genre, country: new Map([['Q7318', 'Nazi Germany']]) })), 'Nazi propaganda');
+    assert.equal(exclusionReason(facts({ genre, country: new Map([['Q15180', 'Soviet Union']]) })), null);
+  });
 });
 
 describe('overview', () => {
   test('uses the first paragraph only', () => {
     assert.equal(makeOverview('\nFirst paragraph.\nSecond paragraph.'), 'First paragraph.');
+  });
+
+  test('removes the empty brackets left behind by pronunciation templates', () => {
+    assert.equal(makeOverview('Ben-Hur () is a 1959 film.'), 'Ben-Hur is a 1959 film.');
+    assert.equal(makeOverview('Amélie ( ; French: x) is a film.'), 'Amélie (French: x) is a film.');
+    assert.equal(makeOverview("Sholay (Hindustani: [ˈɕoːleː] , transl. 'Embers')"), "Sholay (Hindustani: [ˈɕoːleː], transl. 'Embers')");
   });
 
   test('truncateAtSentence cuts after the last full sentence that fits', () => {

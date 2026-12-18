@@ -31,28 +31,41 @@ export const MAX_GENRES_PER_FILM = 4;
 
 const GENRE_RULES = [
   // "live-action/animated film" contains the word "action" but is not an action film.
-  ['Action', /(?<!live-)\baction\b|superhero|martial arts|kung fu|wuxia|samurai|swashbuckler|heroic bloodshed|girls with guns/],
-  ['Adventure', /adventure|swashbuckler|sword-and-sandal|pirate|survival film|road movie|superhero|jungle/],
-  ['Animation', /^(?!live-action).*\b(anime|animated|animation|stop-motion|claymation)\b/],
+  [
+    'Action',
+    /(?<!live[- ])\baction\b|superhero|martial arts|kung fu|wuxia|samurai|ninja|swashbuckler|heroic bloodshed|girls with guns|chase film/,
+  ],
+  ['Adventure', /adventure|swashbuckler|sword-and-sandal|pirate|treasure|survival film|robinsonade|road movie|superhero|jungle/],
+  ['Animation', /^(?!live[- ]action).*\b(anime|animated|animation|stop-motion|claymation)\b/],
   ['Comedy', /comed|parod|satir|spoof|slapstick|farce|mockumentary/],
-  ['Crime', /crime|gangster|mafia|heist|caper|police|detective|film noir|neo-noir|yakuza|heroic bloodshed|prison film|vigilante/],
+  [
+    'Crime',
+    /crime|gangster|mafia|heist|caper|police|\bcop\b|detective|film noir|neo-noir|yakuza|heroic bloodshed|prison film|vigilante|hood film/,
+  ],
   ['Documentary', /(?<!pseudo-)documentary|concert film/],
-  ['Drama', /\bdrama\b|melodrama|\btragedy\b|coming-of-age|courtroom|trial film/],
+  // Biopics are filed under Drama: the list has no Biography genre and most biopics are not history films.
+  ['Drama', /\bdrama\b|melodrama|docudrama|\btragedy\b|coming-of-age|courtroom|trial film|biograph|biopic/],
   // "family drama" is about families, not for families, so only these labels count.
   ['Family', /\bfamily film\b|children'?s film|\bkids\b/],
-  ['Fantasy', /fantasy|fairy tale|fairy-tale|sword and sorcery|mytholog|isekai|^supernatural film$/],
-  ['History', /(?<!alternate )histor|biograph|biopic|period (drama|film|piece)|costume drama|sword-and-sandal|jidaigeki|docudrama/],
-  ['Horror', /horror|slasher|zombie|vampire|werewolf|splatter|monster film|ghost film|giallo|found footage/],
+  ['Fantasy', /fantasy|fairy tale|fairy-tale|sword and sorcery|mytholog|isekai|magic realis|^supernatural film$/],
+  [
+    'History',
+    /(?<!alternate )histor|period (drama|film|piece)|costume drama|sword-and-sandal|medieval|antiquity|jidaigeki|docudrama/,
+  ],
+  // Subject labels such as "ghost film", "vampire film" or "zombie film" are not mapped: they tag
+  // Coco, Twilight and Pirates of the Caribbean, while real horror films also carry "horror film".
+  ['Horror', /horror|slasher|splatter|\bgore\b|satanic|giallo|found footage/],
   ['Music', /music|concert film|dance film/],
   ['Mystery', /mystery|detective|whodunit/],
-  ['Romance', /\bromance\b|\bromantic\b|love story/],
+  // "planetary romance" (John Carter) is a science fiction subgenre.
+  ['Romance', /(?<!planetary )\bromance\b|\bromantic\b|love story/],
   [
     'Science Fiction',
-    /science fiction|sci-fi|cyberpunk|steampunk|biopunk|dystopi|post-apocalyptic|space opera|space western|time[- ]travel|alien invasion|kaiju|tech-noir|science fantasy|mecha/,
+    /science fiction|sci-fi|cyberpunk|steampunk|biopunk|dystopi|apocalyptic|space opera|space western|planetary romance|time[- ]travel|alien invasion|kaiju|tech[- ]noir|science fantasy|mecha/,
   ],
   ['Thriller', /thriller|suspense|film noir|neo-noir|\bspy\b|espionage|conspiracy|giallo/],
   // "military science fiction" (Starship Troopers) is science fiction, not a war film.
-  ['War', /\bwar\b|military(?! science)|partisan film/],
+  ['War', /\bwar\b|military(?! science)|submarine|partisan film/],
   ['Western', /western|ostern/],
 ];
 

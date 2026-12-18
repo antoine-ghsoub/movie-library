@@ -12,7 +12,9 @@ describe('mapGenreLabel', () => {
     'comedy horror film': ['Comedy', 'Horror'],
     'action-adventure film': ['Action', 'Adventure'],
     'musical film': ['Music'],
-    'biographical film': ['History'],
+    'biographical film': ['Drama'],
+    'historical film': ['History'],
+    'buddy cop film': ['Crime'],
     'Western film': ['Western'],
     'anime film': ['Animation'],
     "children's film": ['Family'],
@@ -31,11 +33,15 @@ describe('mapGenreLabel', () => {
 
   test('avoids look-alike words', () => {
     assert.deepEqual(mapGenreLabel('live-action/animated film'), []);
+    assert.deepEqual(mapGenreLabel('live action'), []);
+    assert.deepEqual(mapGenreLabel('planetary romance'), ['Science Fiction']);
     assert.deepEqual(mapGenreLabel('pseudo-documentary'), []);
     assert.deepEqual(mapGenreLabel('military science fiction'), ['Science Fiction']);
     assert.deepEqual(mapGenreLabel('family drama'), ['Drama']);
     assert.deepEqual(mapGenreLabel('space opera'), ['Science Fiction']);
     assert.deepEqual(mapGenreLabel('bromance film'), []);
+    assert.deepEqual(mapGenreLabel('ghost film'), [], 'subject labels tag Coco and Twilight too');
+    assert.deepEqual(mapGenreLabel('supernatural horror film'), ['Horror']);
   });
 
   test('only ever returns genres from the fixed list', () => {

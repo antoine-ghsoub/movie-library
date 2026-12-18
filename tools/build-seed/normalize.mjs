@@ -16,18 +16,33 @@ const MINUTES_PER_UNIT = { Q7727: 1, Q25235: 60, Q11574: 1 / 60 }; // minute, ho
 const YEAR_PRECISION = 9; // Wikidata time precision: 9 = year, 10 = month, 11 = day
 
 /** Classes and genres that mean "not a feature film" or "adult content". */
-const NON_FEATURE_PATTERN = /\bshort film\b|\bfilm serial\b|television series|miniseries|music video/;
-const ADULT_PATTERN = /pornograph|hardcore|softcore|sexploitation|pink film|adult film|^erotic film$/;
+const NON_FEATURE_PATTERN = /\bshort film\b|\bfilm serial\b|\bfilm series\b|television series|miniseries|music video/;
+// Only explicit pornography. Wikidata's "erotic film" and "sexploitation film" labels also tag
+// mainstream releases such as Deadpool, Blue Velvet, Eyes Wide Shut and Magic Mike.
+const ADULT_PATTERN = /pornograph|hardcore|softcore|pink film|adult film/;
+// Propaganda made for the Nazi state (Triumph of the Will, The Eternal Jew, ...) is left out of
+// the demo catalogue. Other propaganda films, such as Battleship Potemkin, stay in.
+const NAZI_STATE = /^(Nazi Germany|German Reich)$/;
 
+// Obvious variants only; historical states (Soviet Union, West Germany, ...) are kept as they are.
 const COUNTRY_ALIASES = {
   'United States of America': 'United States',
   "People's Republic of China": 'China',
+  'Republic of Ireland': 'Ireland',
   'Kingdom of the Netherlands': 'Netherlands',
   'Kingdom of Denmark': 'Denmark',
 };
 const LANGUAGE_ALIASES = {
   'American English': 'English',
   'British English': 'English',
+  'Australian English': 'English',
+  'Standard Chinese': 'Mandarin',
+  'Mandarin Chinese': 'Mandarin',
+  Putonghua: 'Mandarin',
+  'Arabic script': 'Arabic',
+  'Yue Chinese': 'Cantonese',
+  'Brazilian Portuguese': 'Portuguese',
+  'Modern Greek': 'Greek',
 };
 
 // ---------------------------------------------------------------------------
@@ -172,6 +187,9 @@ export function labelledEntities(entities, normalizeName = (name) => name) {
 export function exclusionReason(facts) {
   const labels = [...facts.class.values(), ...facts.genre.values()].filter(Boolean).map((label) => label.toLowerCase());
   if (labels.some((label) => ADULT_PATTERN.test(label))) return 'adult content';
+  if (labels.includes('propaganda film') && [...facts.country.values()].some((name) => NAZI_STATE.test(name))) {
+    return 'Nazi propaganda';
+  }
   if (labels.some((label) => NON_FEATURE_PATTERN.test(label))) return 'not a feature film (short, serial or TV)';
   const runtime = pickRuntime(facts.durations);
   if (runtime !== null && runtime < MIN_FEATURE_MINUTES) return `runtime under ${MIN_FEATURE_MINUTES} minutes`;
@@ -181,10 +199,18 @@ export function exclusionReason(facts) {
 // ---------------------------------------------------------------------------
 // Step 4: Wikipedia overview and poster
 
-/** First non-empty paragraph of a plain-text extract, with whitespace tidied. */
+/**
+ * First non-empty paragraph of a plain-text extract, tidied. Plain-text extracts drop the
+ * pronunciation templates but keep their brackets, which leaves "Ben-Hur () is a 1959 ...".
+ */
 export function firstParagraph(extract) {
   const paragraph = (extract ?? '').split('\n').find((line) => line.trim() !== '') ?? '';
-  return paragraph.replace(/\s+/g, ' ').trim();
+  return paragraph
+    .replace(/\s+/g, ' ')
+    .replace(/\s*\(\s*[,;]?\s*\)/g, '') // "Ben-Hur () is" -> "Ben-Hur is"
+    .replace(/\(\s*[,;]\s*/g, '(') // "( ; French: ...)" -> "(French: ...)"
+    .replace(/\s+([,;])/g, '$1') // "[ˈɕoːleː] , transl." -> "[ˈɕoːleː], transl."
+    .trim();
 }
 
 const ABBREVIATION = /^(?:[A-Z]\.)+$|^(?:Mr|Mrs|Ms|Dr|Jr|Sr|St|Mt|Lt|Col|Gen|Sgt|No|vs|lit|Inc|Co|Ltd)\.$/;
