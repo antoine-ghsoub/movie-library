@@ -27,7 +27,7 @@ runs:
     # `version` is the highest-priority tag: 1.2.3 on a release, edge on main, pr-N on a PR.
     - name: Docker tags
       id: meta
-      uses: docker/metadata-action@v6
+      uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
       with:
         images: ${{ inputs.image }}
         tags: |

@@ -27,11 +27,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
       - run: pnpm lint
       - run: pnpm format:check
       - run: shellcheck scripts/*.sh .github/scripts/*.sh
+      - name: Third-party actions pinned to commit SHAs
+        run: .github/scripts/check-action-pins.sh
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:api
@@ -44,7 +46,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @movielib/api test
 
@@ -55,7 +57,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @movielib/web test
 
@@ -72,9 +74,9 @@ jobs:
       # Read by compose.yaml: run the image built below instead of building one.
       IMAGE: movielib:ci
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Image metadata
         id: metadata
@@ -87,7 +89,7 @@ jobs:
         run: docker buildx build --check .
 
       - name: Build image (linux/amd64)
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
@@ -179,7 +181,7 @@ jobs:
 
       - name: Upload container diagnostics
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: container-diagnostics
           path: ${{ runner.temp }}/diagnostics
@@ -214,7 +216,7 @@ jobs:
       image: ${{ steps.name.outputs.image }}
       digest: ${{ steps.build.outputs.digest }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # ghcr.io/<owner>/movie-library, owner taken from the repository (lowercase, as the
       # registry requires), so a fork publishes to its own namespace.
@@ -228,9 +230,9 @@ jobs:
         with:
           image: ${{ steps.name.outputs.image }}
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -241,7 +243,7 @@ jobs:
       # build arguments too; none of them is secret).
       - name: Build and push (linux/amd64)
         id: build
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64
@@ -258,7 +260,7 @@ jobs:
       # No artifact storage record: GitHub creates those only for organisation-owned
       # repositories, and they would need one more permission (artifact-metadata: write).
       - name: Attest build provenance
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ steps.name.outputs.image }}
           subject-digest: ${{ steps.build.outputs.digest }}
@@ -328,7 +330,7 @@ jobs:
 
       - name: Upload container diagnostics
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: published-container-diagnostics
           path: ${{ runner.temp }}/diagnostics
@@ -350,7 +352,7 @@ jobs:
     permissions:
       contents: write # create the release
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The most recent earlier stable release, and the digest recorded in its notes (the
       # marker the template writes), i.e. the image the server ran before this one.
