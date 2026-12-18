@@ -1,0 +1,59 @@
+name: Image metadata
+description: >-
+  Tags and build arguments for the container image. The container job (build and test) and the
+  publish job (build and push) both use this action, so they build with identical inputs and the
+  publish build is served from the layer cache the container job wrote.
+
+inputs:
+  image:
+    description: Image name without a tag, e.g. ghcr.io/<owner>/movie-library.
+    required: true
+
+outputs:
+  tags:
+    description: Image references to push, one per line.
+    value: ${{ steps.meta.outputs.tags }}
+  build-args:
+    description: APP_VERSION, GIT_SHA, BUILD_TIME and SOURCE_URL, one KEY=value per line.
+    value: ${{ steps.args.outputs.build-args }}
+
+runs:
+  using: composite
+  steps:
+    # Tag rules:
+    #   push to main  -> sha-<short commit> (immutable) and edge (moves with main)
+    #   tag v1.2.3    -> 1.2.3, 1.2 and latest (latest only for releases without a -suffix)
+    #   pull request  -> pr-<number>, used as APP_VERSION only (pull requests never push)
+    # `version` is the highest-priority tag: 1.2.3 on a release, edge on main, pr-N on a PR.
+    - name: Docker tags
+      id: meta
+      uses: docker/metadata-action@v6
+      with:
+        images: ${{ inputs.image }}
+        tags: |
+          type=sha,enable={{is_default_branch}}
+          type=edge
+          type=semver,pattern={{version}}
+          type=semver,pattern={{major}}.{{minor}}
+          type=ref,event=pr
+        flavor: latest=auto
+
+    # BUILD_TIME is the commit time, not the clock: the container job and the publish job then
+    # pass identical arguments, so the publish build is entirely served from the cache, and
+    # rebuilding a commit gives the same labels.
+    - name: Build arguments
+      id: args
+      shell: bash
+      env:
+        VERSION: ${{ steps.meta.outputs.version }}
+        GIT_SHA: ${{ github.sha }}
+        SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+      run: |
+        {
+          echo 'build-args<<BUILD_ARGS_END'
+          echo "APP_VERSION=$VERSION"
+          echo "GIT_SHA=$GIT_SHA"
+          echo "BUILD_TIME=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd "$GIT_SHA")"
+          echo "SOURCE_URL=$SOURCE_URL"
+          echo 'BUILD_ARGS_END'
+        } >>"$GITHUB_OUTPUT"

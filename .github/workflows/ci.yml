@@ -10,8 +10,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
+# The token gets no permissions by default; each job asks for what it needs.
+permissions: {}
 
 jobs:
   # Everything that needs no test runner: lint, formatting, types, production builds,
@@ -20,11 +20,14 @@ jobs:
     name: Static checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-workspace
       - run: pnpm lint
       - run: pnpm format:check
+      - run: shellcheck scripts/*.sh .github/scripts/*.sh
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:api
@@ -33,6 +36,8 @@ jobs:
     name: API tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-workspace
@@ -42,7 +47,140 @@ jobs:
     name: Web tests
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-workspace
       - run: pnpm --filter @movielib/web test
+
+  # Builds the production image and runs it exactly as the server will (compose.yaml mirrors the
+  # server's limits), then checks it from the inside (container-checks.sh) and over HTTP
+  # (smoke.sh). Runs on pull requests too, so a change that breaks the image never reaches main.
+  container:
+    name: Container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      # Read by compose.yaml: run the image built below instead of building one.
+      IMAGE: movielib:ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Image metadata
+        id: metadata
+        uses: ./.github/actions/image-metadata
+        with:
+          image: movielib
+
+      # BuildKit's own Dockerfile checks (no build): fails on any warning.
+      - name: Lint Dockerfile
+        run: docker buildx build --check .
+
+      - name: Build image (linux/amd64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: ${{ env.IMAGE }}
+          build-args: ${{ steps.metadata.outputs.build-args }}
+          # Layer cache in GitHub's cache service; the publish job reads it. mode=max also keeps
+          # the deps stage, so the package download is reused until the lockfile changes.
+          cache-from: type=gha,scope=movielib
+          cache-to: type=gha,scope=movielib,mode=max
+          # Attestations are created when publishing; an image loaded into the local Docker
+          # engine cannot carry them.
+          provenance: false
+          sbom: false
+
+      # Fresh, empty volume: the same first start as on the server.
+      - name: Start the container under the production limits
+        run: docker compose up --detach --no-build --pull never
+
+      # Starts with cold_start (container start -> first 200 from /ready) and waits for Docker's
+      # health status, which is what `docker compose up --wait` would do.
+      - name: Container checks
+        env:
+          METRICS_FILE: ${{ runner.temp }}/container-metrics.env
+        run: scripts/container-checks.sh movielib
+
+      - name: Smoke test
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: scripts/smoke.sh http://localhost:4100
+
+      # ---------------------------------------------------------------------------------------
+      # Extension point (QA agent): end-to-end and load tests run here, against this container.
+      # - Playwright e2e: browsers treat localhost as a secure context and the server is plain
+      #   HTTP on a public address, so target the runner's own IP, not localhost:
+      #     BASE_URL="http://$(hostname -I | awk '{print $1}'):4100"
+      # - Load test (scripts/load.mjs), then gate memory and stability after the load:
+      #     scripts/container-checks.sh movielib memory restarts
+      # - Persistence: `docker compose restart`, then `docker compose up --detach --no-build
+      #   --force-recreate`; after each, smoke.sh again (data must survive in the volume).
+      # ---------------------------------------------------------------------------------------
+
+      - name: Job summary
+        if: always()
+        env:
+          METRICS_FILE: ${{ runner.temp }}/container-metrics.env
+        run: |
+          # Values written by container-checks.sh (the last one wins if a check ran twice);
+          # "n/a" when the checks did not get that far. Also printed to the log (tee).
+          image_mb=n/a cold_start_s=n/a memory_peak_mib=n/a
+          if [ -f "$METRICS_FILE" ]; then . "$METRICS_FILE"; fi
+          {
+            echo '## Container image'
+            echo
+            echo '| Measure | Value | Budget |'
+            echo '| --- | --- | --- |'
+            echo "| Image size (uncompressed) | ${image_mb} MB | 450 MB (target 350 MB) |"
+            echo "| Cold start, container start to /ready | ${cold_start_s} s | 30 s |"
+            echo "| Peak memory since start (cgroup memory.peak) | ${memory_peak_mib} MiB | 400 MiB (limit 512 MiB) |"
+            if docker image inspect "$IMAGE" >/dev/null 2>&1; then
+              echo
+              echo '<details><summary>Largest directories in /app (MB)</summary>'
+              echo
+              echo '```'
+              # File sizes, not disk blocks, so the numbers add up to the layer size. Two du runs:
+              # du skips directories it has already counted.
+              docker run --rm --entrypoint sh "$IMAGE" -c \
+                'du -sk --apparent-size /app/*; du -sk --apparent-size /app/node_modules/.pnpm/* | sort -rn | head -n 20' |
+                awk '{ printf "%7.1f  %s\n", $1 / 1024, $2 }'
+              echo '```'
+              echo '</details>'
+              echo
+              echo '<details><summary>Image layers</summary>'
+              echo
+              echo '```'
+              docker history --format '{{.Size}}\t{{.CreatedBy}}' "$IMAGE" | cut -c 1-160
+              echo '```'
+              echo '</details>'
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect container diagnostics
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/diagnostics"
+          docker compose ps --all >"$RUNNER_TEMP/diagnostics/ps.txt" 2>&1 || true
+          docker compose logs --no-color --timestamps >"$RUNNER_TEMP/diagnostics/container.log" 2>&1 || true
+          docker inspect movielib >"$RUNNER_TEMP/diagnostics/inspect.json" 2>&1 || true
+
+      - name: Upload container diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: container-diagnostics
+          path: ${{ runner.temp }}/diagnostics
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes --remove-orphans
