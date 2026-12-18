@@ -1,0 +1,169 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './fonts.css';
+@import './tokens.css';
+
+/* `dark:` utilities follow the class on <html>, not the media query (see src/lib/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  html {
+    /* Anchored and focused content never hides under the sticky header. */
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: var(--color-background);
+    /* A faint wash of projector light at the top of the page. */
+    background-image: radial-gradient(
+      ellipse 70% 40% at 50% -8%,
+      color-mix(in srgb, var(--color-primary) 9%, transparent),
+      transparent 70%
+    );
+    background-repeat: no-repeat;
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  /* One focus indicator for the whole app: 2px, offset, at least 3:1 in both themes. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-primary) 35%, transparent);
+  }
+
+  /*
+   * Safety net for reduced motion. Components already gate their animations with
+   * `motion-safe:` or the utilities below; this catches anything that slips through.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+}
+
+/* Lining, tabular figures for years, runtimes, ratings and counts, so columns line up. */
+@utility tnum {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/*
+ * Ticket-stub shape: a filled chip with a semicircular notch cut from each short end. The fill
+ * is painted on a pseudo-element so the mask never clips the element's own focus outline.
+ * Set the fill with `--ticket-bg` (defaults to the secondary surface).
+ */
+@utility ticket {
+  --ticket-notch: 0.3125rem;
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 0.1875rem;
+    background: var(--ticket-bg, var(--color-secondary));
+    mask:
+      radial-gradient(
+          circle at left,
+          transparent var(--ticket-notch),
+          #000 calc(var(--ticket-notch) + 0.5px)
+        )
+        left / 51% 100% no-repeat,
+      radial-gradient(
+          circle at right,
+          transparent var(--ticket-notch),
+          #000 calc(var(--ticket-notch) + 0.5px)
+        )
+        right / 51% 100% no-repeat;
+  }
+}
+
+/* Dashed perforation between the two halves of a ticket. */
+@utility perforation {
+  border-inline-start: 1px dashed color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/*
+ * Motion utilities. Each one is a no-op unless the user allows motion, so they are safe to use
+ * without a `motion-safe:` prefix.
+ */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@keyframes pop {
+  50% {
+    transform: scale(1.18);
+  }
+}
+
+/* Fade in once, e.g. a poster after it loads. */
+@utility motion-fade-in {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: fade-in 320ms ease-out both;
+  }
+}
+
+/* Staggered reveal for a batch of new items: set `--reveal-index` (0, 1, 2, ...) per item. */
+@utility motion-reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: rise-in 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: calc(min(var(--reveal-index, 0), 12) * 35ms);
+  }
+}
+
+/* Small confirmation bounce for toggles such as watchlist and rating. */
+@utility motion-pop {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: pop 260ms ease-out;
+  }
+}
+
+/* Smooth colour and opacity changes (hover, poster fade). */
+@utility motion-colors {
+  @media (prefers-reduced-motion: no-preference) {
+    transition-property: color, background-color, border-color, opacity, box-shadow;
+    transition-duration: 160ms;
+    transition-timing-function: ease-out;
+  }
+}

@@ -1,0 +1,126 @@
+/*
+ * Design tokens: "Projection booth".
+ *
+ * Two themes share one set of names. `:root` holds the light theme ("printed programme": warm
+ * paper, ink, deep amber) and `.dark` the dark theme (warm near-black, cream, film amber). The
+ * `dark` class is set on <html> before first paint by public/theme-init.js and kept in sync by
+ * src/lib/theme.ts.
+ *
+ * Use the Tailwind classes generated from `@theme` below (bg-background, text-muted-foreground,
+ * border-input, font-display, shadow-poster, ...), never raw colours. Every text pair listed in
+ * the foundation report is at least 4.5:1 in both themes; `--input` and `--ring` are at least
+ * 3:1 against the surfaces they sit on.
+ */
+
+:root {
+  color-scheme: light;
+
+  --background: #f5efe3; /* warm paper */
+  --foreground: #1f1a14; /* ink */
+  --card: #fbf8f1;
+  --card-foreground: #1f1a14;
+  --popover: #fffdf8;
+  --popover-foreground: #1f1a14;
+
+  /* Deep amber: safe as text on every surface, and as a fill under --primary-foreground. */
+  --primary: #8a5700;
+  --primary-foreground: #fff8ea;
+
+  --secondary: #e9dfcc;
+  --secondary-foreground: #1f1a14;
+  --muted: #ece3d2;
+  --muted-foreground: #5f5446;
+  /* Hover and highlighted surfaces (menus, ghost buttons). */
+  --accent: #e6dac4;
+  --accent-foreground: #1f1a14;
+
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --success: #2f6b2a;
+
+  /* Decorative dividers and card edges. */
+  --border: #ddd0b9;
+  /* Edges of form controls, which must stay visible (3:1). */
+  --input: #8f826f;
+  --ring: #8a5700;
+
+  /* Tinted surface for chips and selected states. */
+  --highlight: color-mix(in srgb, var(--primary) 14%, var(--card));
+
+  --radius: 0.5rem;
+  --header-height: 4rem;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --background: #14110f; /* warm near-black */
+  --foreground: #f2e8d5; /* cream */
+  --card: #1c1814;
+  --card-foreground: #f2e8d5;
+  --popover: #221d18;
+  --popover-foreground: #f2e8d5;
+
+  /* Film amber. */
+  --primary: #f0ab3c;
+  --primary-foreground: #1a1206;
+
+  --secondary: #2a241e;
+  --secondary-foreground: #f2e8d5;
+  --muted: #241f1a;
+  --muted-foreground: #b3a690;
+  --accent: #2e2720;
+  --accent-foreground: #f6eddb;
+
+  --destructive: #e5684f;
+  --destructive-foreground: #1a0c08;
+  --success: #8fc78a;
+
+  --border: #3a322a;
+  --input: #7d6e5c;
+  --ring: #f5b54a;
+
+  --highlight: color-mix(in srgb, var(--primary) 16%, var(--card));
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-highlight: var(--highlight);
+
+  /* Instrument Sans for the interface, Fraunces for titles and large numerals. */
+  --font-sans:
+    'Instrument Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', ui-serif, Georgia, 'Times New Roman', serif;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Page width: `max-w-page`. */
+  --container-page: 90rem;
+  /* Sticky header height: `h-header`, `top-header`. */
+  --spacing-header: var(--header-height);
+
+  --shadow-poster: 0 1px 2px rgb(0 0 0 / 0.25), 0 10px 24px -12px rgb(0 0 0 / 0.55);
+  --shadow-overlay: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -12px rgb(0 0 0 / 0.5);
+}
