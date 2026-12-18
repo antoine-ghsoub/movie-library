@@ -155,8 +155,8 @@ Thirteen directors reached the cap of 6, and Documentary sits exactly at its flo
   countries, IMDb ids and sitelink counts. Wikidata is released under
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
 - **English Wikipedia** supplies the overview text, which is licensed
-  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Overviews may be truncated,
-  and truncation is a modification. Every record keeps `wikipediaUrl` so the app can credit
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Overviews may be truncated
+  and have empty brackets removed. Both are modifications of the original text. Every record keeps `wikipediaUrl` so the app can credit
   and link the source article. Anything that shows an overview should show that attribution.
 - **Poster images** are hotlinked by URL only. They are never downloaded or redistributed, and
   they remain the property of their copyright holders. `poster.license` records whether the
