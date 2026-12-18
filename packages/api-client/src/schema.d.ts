@@ -4,6 +4,551 @@
  */
 
 export interface paths {
+    "/api/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit log, newest first (the latest 5,000 entries are kept) */
+        get: operations["listAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download all data as JSON (no password hashes, no sessions) */
+        get: operations["exportData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reset-demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset demo data (audited)
+         * @description Restores the seed catalog and demo activity; keeps admin accounts.
+         */
+        post: operations["resetDemoData"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Process memory, container memory, database size and AI counters */
+        get: operations["getRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Catalog and activity statistics for the dashboard charts */
+        get: operations["getAdminStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List users, newest first */
+        get: operations["listUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a user’s role or disable the account (audited)
+         * @description Refused (403) for yourself, demo accounts, or the last enabled admin.
+         */
+        patch: operations["updateUser"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{id}/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign a user out everywhere (audited) */
+        delete: operations["revokeUserSessions"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with e-mail and password
+         * @description Sets the session cookie. Wrong credentials and disabled accounts are both 401.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out
+         * @description Ends the current session and clears the cookie. 204 even without a session.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in user
+         * @description Always 200; `user` is null when not signed in.
+         */
+        get: operations["getCurrentUser"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change my password
+         * @description A wrong current password is a 400 on `currentPassword`. Other sessions are ended. Refused (403) for demo accounts.
+         */
+        patch: operations["changePassword"];
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a member account and sign in
+         * @description Sets the session cookie. 403 when registration is closed or the user cap is hit.
+         */
+        post: operations["register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/catalog/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Filter options: genres and languages with counts, year and runtime ranges */
+        get: operations["getCatalogFacets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/genres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All genres, by name */
+        get: operations["listGenres"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/watchlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My watchlist, most recently added first */
+        get: operations["listWatchlist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/watchlist/{movieId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add a movie to my watchlist (idempotent) */
+        put: operations["addToWatchlist"];
+        post?: never;
+        /** Remove a movie from my watchlist (idempotent) */
+        delete: operations["removeFromWatchlist"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Server facts for the SPA: demo logins, AI, registration, posters */
+        get: operations["getMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Moderation queue: all reviews, newest first */
+        get: operations["listModerationQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/movies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Browse, search and filter the catalog
+         * @description Keyset-paginated. Deleted movies are never listed.
+         */
+        get: operations["listMovies"];
+        put?: never;
+        /** Add a movie */
+        post: operations["createMovie"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/movies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A movie with its cast, credits and the caller’s rating
+         * @description A deleted movie is a 404, except for admins (who see `deletedAt`).
+         */
+        get: operations["getMovie"];
+        put?: never;
+        post?: never;
+        /** Delete a movie (soft delete; an admin can restore it) */
+        delete: operations["deleteMovie"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a movie
+         * @description Send only the fields that change.
+         */
+        patch: operations["updateMovie"];
+        trace?: never;
+    };
+    "/api/v1/movies/{id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rate a movie, or change my rating (idempotent) */
+        put: operations["rateMovie"];
+        post?: never;
+        /** Remove my rating (idempotent) */
+        delete: operations["deleteRating"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/movies/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a deleted movie */
+        post: operations["restoreMovie"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/movies/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reviews of a movie, newest first
+         * @description Visible reviews, plus the caller’s own hidden review; editors see all.
+         */
+        get: operations["listMovieReviews"];
+        put?: never;
+        /**
+         * Review a movie
+         * @description One review per user per movie (409).
+         */
+        post: operations["createReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find people by name prefix (people picker) */
+        get: operations["searchPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/people/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A person with the movies they directed and acted in */
+        get: operations["getPerson"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a review
+         * @description The author, or an editor or admin (audited).
+         */
+        delete: operations["deleteReview"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit my review
+         * @description Only the author (403 otherwise).
+         */
+        patch: operations["updateReview"];
+        trace?: never;
+    };
+    "/api/v1/reviews/{id}/moderation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Hide or show a review (audited) */
+        patch: operations["moderateReview"];
+        trace?: never;
+    };
+    "/api/v1/search/interpret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a sentence into catalog filters (AI, with a plain-search fallback)
+         * @description Any AI failure is still a 200 with `source: fallback` and a `notice`. 429 with Retry-After only when the caller is over their own limit.
+         */
+        post: operations["interpretSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -11,7 +556,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["HealthController_health"];
+        get: operations["getHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -27,7 +572,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["HealthController_ready"];
+        get: operations["getReadiness"];
         put?: never;
         post?: never;
         delete?: never;
@@ -40,6 +585,340 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AdminExportDto: {
+            credits: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            exportedAt: string;
+            /**
+             * @description Format version of this file.
+             * @example 1
+             */
+            formatVersion: number;
+            movies: {
+                [key: string]: unknown;
+            }[];
+            people: {
+                [key: string]: unknown;
+            }[];
+            ratings: {
+                [key: string]: unknown;
+            }[];
+            reviews: {
+                [key: string]: unknown;
+            }[];
+            users: {
+                [key: string]: unknown;
+            }[];
+            watchlistItems: {
+                [key: string]: unknown;
+            }[];
+        };
+        AdminRuntimeDto: {
+            ai: components["schemas"]["AiCountersDto"];
+            cgroup: components["schemas"]["CgroupMemoryDto"];
+            database: components["schemas"]["DatabaseSizeDto"];
+            memory: components["schemas"]["ProcessMemoryDto"];
+            /** @example v22.16.0 */
+            nodeVersion: string;
+            /** @example 3600 */
+            uptimeSeconds: number;
+        };
+        AdminStatsDto: {
+            /** @description Oldest decade first. */
+            moviesPerDecade: components["schemas"]["DecadeCountDto"][];
+            /** @description All genres, by name. */
+            moviesPerGenre: components["schemas"]["GenreCountDto"][];
+            /** @description Exactly 10 entries, scores 1 to 10 (count 0 included). */
+            ratingsHistogram: components["schemas"]["ScoreCountDto"][];
+            /** @description Latest 10 entries. */
+            recentActivity: components["schemas"]["AuditEntryDto"][];
+            /** @description Up to 10 movies with at least 3 ratings, best first. */
+            topRated: components["schemas"]["TopRatedMovieDto"][];
+            totals: components["schemas"]["StatsTotalsDto"];
+        };
+        AdminUserDto: {
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Set when the account is disabled (it cannot sign in).
+             * @example null
+             */
+            disabledAt: string | null;
+            /** @example Demo Member */
+            displayName: string;
+            /** @example member@demo.local */
+            email: string;
+            /** @example 7 */
+            id: number;
+            /**
+             * @description Shared demo account: password changes and some admin actions are refused.
+             * @example false
+             */
+            isDemo: boolean;
+            /**
+             * Format: date-time
+             * @description Latest activity over all sessions (5-minute resolution); null if never.
+             * @example null
+             */
+            lastSeenAt: string | null;
+            /** @example member */
+            role: components["schemas"]["Role"];
+        };
+        AdminUserPage: {
+            items: components["schemas"]["AdminUserDto"][];
+            /**
+             * @description Cursor for the next page; null on the last page.
+             * @example null
+             */
+            nextCursor: string | null;
+            /**
+             * @description Number of items matching the filters, across all pages.
+             * @example 42
+             */
+            total: number;
+        };
+        AiCountersDto: {
+            /**
+             * @description Answers served from the cache.
+             * @example 4
+             */
+            cacheHits: number;
+            /**
+             * @description Calls sent to the AI endpoint since start.
+             * @example 12
+             */
+            calls: number;
+            /**
+             * @description Calls that failed (timeout, error, invalid answer).
+             * @example 1
+             */
+            failures: number;
+            /** @description `fake`: AI_API_URL is not set and a local parser answers. */
+            mode: components["schemas"]["AiMode"];
+            /**
+             * @description Requests waiting in the queue right now.
+             * @example 0
+             */
+            queued: number;
+        };
+        /**
+         * @description `fake`: AI_API_URL is not set and a local parser answers.
+         * @enum {string}
+         */
+        AiMode: "live" | "fake";
+        /**
+         * @description Why the fallback was used; null when `source` is `ai`.
+         * @enum {string}
+         */
+        AiNotice: "ai_timeout" | "ai_unavailable" | "ai_busy" | "ai_invalid" | "ai_disabled";
+        AuditActorDto: {
+            /** @example Admin */
+            displayName: string;
+            /** @example 1 */
+            id: number;
+        };
+        AuditEntryDto: {
+            /** @example movie.update */
+            action: string;
+            /** @description Null for system actions. */
+            actor: components["schemas"]["AuditActorDto"] | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * @description Changed fields: `{ "title": { "from": "Alien", "to": "Aliens" } }`.
+             * @example {
+             *       "title": {
+             *         "from": "Alien",
+             *         "to": "Aliens"
+             *       }
+             *     }
+             */
+            diff: {
+                [key: string]: {
+                    from: unknown;
+                    to: unknown;
+                };
+            } | null;
+            /** @example 42 */
+            entityId: number | null;
+            /** @example movie */
+            entityType: string;
+            /** @example 512 */
+            id: number;
+            /** @example 0b7c3c1e-6a43-4d47-9c39-2c6f1d1f8a52 */
+            requestId: string | null;
+        };
+        AuditEntryPage: {
+            items: components["schemas"]["AuditEntryDto"][];
+            /**
+             * @description Cursor for the next page; null on the last page.
+             * @example null
+             */
+            nextCursor: string | null;
+            /**
+             * @description Number of items matching the filters, across all pages.
+             * @example 42
+             */
+            total: number;
+        };
+        AuthResponseDto: {
+            user: components["schemas"]["UserDto"];
+        };
+        CatalogFacetsDto: {
+            /** @description All 18 genres, by name. */
+            genres: components["schemas"]["GenreFacetDto"][];
+            /** @description Languages, most common first. */
+            languages: components["schemas"]["ValueCountDto"][];
+            /** @description Runtimes in minutes. */
+            runtime: components["schemas"]["NumberRangeDto"];
+            /** @description Release years. */
+            years: components["schemas"]["NumberRangeDto"];
+        };
+        CgroupMemoryDto: {
+            /**
+             * @description memory.current
+             * @example 150000000
+             */
+            currentBytes: number | null;
+            /**
+             * @description memory.max; null when unlimited.
+             * @example 536870912
+             */
+            limitBytes: number | null;
+            /**
+             * @description memory.peak
+             * @example 210000000
+             */
+            peakBytes: number | null;
+        };
+        ChangePasswordDto: {
+            currentPassword: string;
+            newPassword: string;
+        };
+        CreateMovieDto: {
+            /** @description In billing order; may be empty. */
+            cast: components["schemas"]["CreditInputDto"][];
+            /** @example United States */
+            country?: string | null;
+            directors: components["schemas"]["CreditInputDto"][];
+            /**
+             * @example [
+             *       "science-fiction",
+             *       "drama"
+             *     ]
+             */
+            genreSlugs: components["schemas"]["GenreSlug"][];
+            /** @example English */
+            language?: string | null;
+            originalTitle?: string | null;
+            /** @example A linguist works with the military. */
+            overview: string;
+            /**
+             * @description https URL of the poster image.
+             * @example https://upload.wikimedia.org/wikipedia/en/d/df/Arrival%2C_Movie_Poster.jpg
+             */
+            posterUrl?: string | null;
+            /** @example 116 */
+            runtimeMinutes?: number | null;
+            /** @example Arrival */
+            title: string;
+            /**
+             * @description From 1888 to five years after the current year.
+             * @example 2016
+             */
+            year: number;
+        };
+        CreditInputDto: {
+            /**
+             * @description Existing person id. Give id or name, not both.
+             * @example 31
+             */
+            id?: number;
+            /**
+             * @description Person name, to reuse or create. Give id or name, not both.
+             * @example Denis Villeneuve
+             */
+            name?: string;
+        };
+        DatabaseSizeDto: {
+            /** @example 4200000 */
+            fileBytes: number;
+            /**
+             * @description Size of the -wal file.
+             * @example 120000
+             */
+            walBytes: number;
+        };
+        DecadeCountDto: {
+            /** @example 64 */
+            count: number;
+            /**
+             * @description First year of the decade.
+             * @example 1990
+             */
+            decade: number;
+        };
+        DemoAccountDto: {
+            /** @example member@demo.local */
+            email: string;
+            /**
+             * @description Public demo password.
+             * @example demo-member-password
+             */
+            password: string;
+            /** @example member */
+            role: components["schemas"]["Role"];
+        };
+        GenreCountDto: {
+            /** @example 57 */
+            count: number;
+            /** @example Science Fiction */
+            name: string;
+            /** @example science-fiction */
+            slug: components["schemas"]["GenreSlug"];
+        };
+        GenreDto: {
+            /** @example 15 */
+            id: number;
+            /** @example Science Fiction */
+            name: string;
+            /** @example science-fiction */
+            slug: components["schemas"]["GenreSlug"];
+        };
+        GenreFacetDto: {
+            /**
+             * @description Number of movies in this genre.
+             * @example 57
+             */
+            count: number;
+            /** @example Science Fiction */
+            name: string;
+            /** @example science-fiction */
+            slug: components["schemas"]["GenreSlug"];
+        };
+        GenreListDto: {
+            items: components["schemas"]["GenreDto"][];
+        };
+        GenreRefDto: {
+            /** @example Science Fiction */
+            name: string;
+            /** @example science-fiction */
+            slug: components["schemas"]["GenreSlug"];
+        };
+        /** @enum {string} */
+        GenreSlug: "action" | "adventure" | "animation" | "comedy" | "crime" | "documentary" | "drama" | "family" | "fantasy" | "history" | "horror" | "music" | "mystery" | "romance" | "science-fiction" | "thriller" | "war" | "western";
         HealthResponse: {
             /**
              * @description Git commit the build came from (GIT_SHA).
@@ -57,12 +936,575 @@ export interface components {
              */
             version: string;
         };
+        InterpretRequestDto: {
+            /** @example 90s sci-fi under two hours */
+            query: string;
+        };
+        InterpretResultDto: {
+            /**
+             * @description One sentence for the user on how the query was understood.
+             * @example Science fiction from 1990 to 1999, at most 120 minutes.
+             */
+            explanation: string;
+            /** @description Filters to apply; same names as the `GET /movies` query. Absent means unset. */
+            filters: components["schemas"]["MovieFiltersDto"];
+            /**
+             * @description Why the fallback was used; null when `source` is `ai`.
+             * @example null
+             */
+            notice: components["schemas"]["AiNotice"] | null;
+            /**
+             * @description `fallback`: the AI was not used and `filters` is a plain text search.
+             * @example ai
+             */
+            source: components["schemas"]["InterpretSource"];
+        };
+        /**
+         * @description `fallback`: the AI was not used and `filters` is a plain text search.
+         * @enum {string}
+         */
+        InterpretSource: "ai" | "fallback";
+        LoginDto: {
+            /** @example member@demo.local */
+            email: string;
+            /** @example correct horse battery */
+            password: string;
+        };
+        MeResponseDto: {
+            user: components["schemas"]["UserDto"] | null;
+        };
+        MetaDto: {
+            /**
+             * @description Whether "Ask AI" is offered.
+             * @example true
+             */
+            aiEnabled: boolean;
+            /** @description Only accounts whose password is public on this server (never the admin, unless the server deliberately publishes it). */
+            demoAccounts: components["schemas"]["DemoAccountDto"][];
+            /** @example unknown */
+            gitSha: string;
+            /**
+             * @description `generated`: the server sends no poster URLs and the SPA draws every poster.
+             * @example remote
+             */
+            posters: components["schemas"]["PosterMode"];
+            /**
+             * @description Whether new accounts can be created.
+             * @example true
+             */
+            registrationEnabled: boolean;
+            /** @example 1.0.0 */
+            version: string;
+        };
+        ModerationReviewDto: {
+            author: components["schemas"]["ReviewAuthorDto"];
+            /**
+             * @description The author's own rating of the movie, or null.
+             * @example 9
+             */
+            authorScore: number | null;
+            /** @example Still the best-looking film ever made. */
+            body: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            createdAt: string;
+            /** @example 101 */
+            id: number;
+            /**
+             * @description True when the caller wrote this review.
+             * @example false
+             */
+            isMine: boolean;
+            movie: components["schemas"]["MovieRefDto"];
+            /**
+             * @description Hidden reviews are shown only to their author and to editors.
+             * @example visible
+             */
+            status: components["schemas"]["ReviewStatus"];
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        ModerationReviewPage: {
+            items: components["schemas"]["ModerationReviewDto"][];
+            /**
+             * @description Cursor for the next page; null on the last page.
+             * @example null
+             */
+            nextCursor: string | null;
+            /**
+             * @description Number of items matching the filters, across all pages.
+             * @example 42
+             */
+            total: number;
+        };
+        MovieDetailDto: {
+            /** @description In billing order. */
+            cast: components["schemas"]["PersonRefDto"][];
+            /** @example United States */
+            country: string | null;
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Set when the movie is soft-deleted. Only admins can see deleted movies.
+             * @example null
+             */
+            deletedAt: string | null;
+            /** @description In credit order. */
+            directors: components["schemas"]["PersonRefDto"][];
+            genres: components["schemas"]["GenreRefDto"][];
+            /** @example 42 */
+            id: number;
+            /** @example tt0083658 */
+            imdbId: string | null;
+            /**
+             * @description Whether the movie is on the caller's watchlist; null for anonymous callers.
+             * @example false
+             */
+            inWatchlist: boolean | null;
+            /** @example English */
+            language: string | null;
+            /**
+             * @description The caller's own score (1-10); null when anonymous or not rated.
+             * @example null
+             */
+            myRating: number | null;
+            /** @example null */
+            originalTitle: string | null;
+            /** @example In 2019 Los Angeles, a blade runner hunts four replicants. */
+            overview: string;
+            /** @description Licence of the poster on Wikimedia Commons; non-free posters are fair use. */
+            posterLicense: components["schemas"]["PosterLicense"] | null;
+            /**
+             * @description https URL of the poster. Null when the movie has none or the server runs with POSTERS=generated; the SPA then draws a generated poster.
+             * @example https://upload.wikimedia.org/wikipedia/en/9/9f/Blade_Runner_%281982_poster%29.png
+             */
+            posterUrl: string | null;
+            /**
+             * @description Average score from 0 to 10; 0 when unrated.
+             * @example 8.1
+             */
+            ratingAvg: number;
+            /** @example 12 */
+            ratingCount: number;
+            /**
+             * @description Number of visible reviews.
+             * @example 3
+             */
+            reviewCount: number;
+            /** @example 117 */
+            runtimeMinutes: number | null;
+            /** @example Blade Runner */
+            title: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            updatedAt: string;
+            /** @example https://en.wikipedia.org/wiki/Blade_Runner */
+            wikipediaUrl: string | null;
+            /** @example 1982 */
+            year: number;
+        };
+        MovieFiltersDto: {
+            /**
+             * @description Genre slugs; a movie must have all of them. Repeat it: `genre=drama&genre=war`.
+             * @example [
+             *       "science-fiction"
+             *     ]
+             */
+            genre?: components["schemas"]["GenreSlug"][];
+            /**
+             * @description Original language, one of the values listed by `GET /catalog/facets`.
+             * @example English
+             */
+            language?: string;
+            /**
+             * @description Minimum average rating, 0 to 10. Unrated movies have 0.
+             * @example 7
+             */
+            minRating?: number;
+            /**
+             * @description Person id: movies this person directed or acted in.
+             * @example 31
+             */
+            person?: number;
+            /**
+             * @description Full-text search over title, original title, overview, directors and cast.
+             * @example blade runner
+             */
+            q?: string;
+            /**
+             * @description Minutes.
+             * @example 120
+             */
+            runtimeMax?: number;
+            /**
+             * @description Minutes.
+             * @example 90
+             */
+            runtimeMin?: number;
+            /** @description Sort order. Default: `relevance` when `q` is set, `popular` otherwise. `relevance` without `q` is a 400. */
+            sort?: components["schemas"]["MovieSort"];
+            /** @example 1990 */
+            yearFrom?: number;
+            /** @example 1999 */
+            yearTo?: number;
+        };
+        MovieRefDto: {
+            /** @example 42 */
+            id: number;
+            /** @example Blade Runner */
+            title: string;
+        };
+        /** @enum {string} */
+        MovieSort: "popular" | "relevance" | "title" | "year" | "-year" | "-rating" | "-created";
+        MovieSummaryDto: {
+            /** @description In credit order. */
+            directors: components["schemas"]["PersonRefDto"][];
+            genres: components["schemas"]["GenreRefDto"][];
+            /** @example 42 */
+            id: number;
+            /**
+             * @description Whether the movie is on the caller's watchlist; null for anonymous callers.
+             * @example false
+             */
+            inWatchlist: boolean | null;
+            /**
+             * @description https URL of the poster. Null when the movie has none or the server runs with POSTERS=generated; the SPA then draws a generated poster.
+             * @example https://upload.wikimedia.org/wikipedia/en/9/9f/Blade_Runner_%281982_poster%29.png
+             */
+            posterUrl: string | null;
+            /**
+             * @description Average score from 0 to 10; 0 when unrated.
+             * @example 8.1
+             */
+            ratingAvg: number;
+            /** @example 12 */
+            ratingCount: number;
+            /** @example 117 */
+            runtimeMinutes: number | null;
+            /** @example Blade Runner */
+            title: string;
+            /** @example 1982 */
+            year: number;
+        };
+        MovieSummaryPage: {
+            items: components["schemas"]["MovieSummaryDto"][];
+            /**
+             * @description Cursor for the next page; null on the last page.
+             * @example null
+             */
+            nextCursor: string | null;
+            /**
+             * @description Number of items matching the filters, across all pages.
+             * @example 42
+             */
+            total: number;
+        };
+        NumberRangeDto: {
+            /** @example 2025 */
+            max: number | null;
+            /** @example 1920 */
+            min: number | null;
+        };
+        PersonDetailDto: {
+            /** @description Movies this person acted in, newest first. */
+            actedIn: components["schemas"]["MovieSummaryDto"][];
+            /** @description Movies this person directed, newest first. */
+            directed: components["schemas"]["MovieSummaryDto"][];
+            /** @example 31 */
+            id: number;
+            /** @example Denis Villeneuve */
+            name: string;
+        };
+        PersonListDto: {
+            items: components["schemas"]["PersonRefDto"][];
+        };
+        PersonRefDto: {
+            /** @example 31 */
+            id: number;
+            /** @example Denis Villeneuve */
+            name: string;
+        };
+        /**
+         * @description Licence of the poster on Wikimedia Commons; non-free posters are fair use.
+         * @enum {string}
+         */
+        PosterLicense: "free" | "non-free";
+        /**
+         * @description `generated`: the server sends no poster URLs and the SPA draws every poster.
+         * @enum {string}
+         */
+        PosterMode: "remote" | "generated";
+        ProblemDto: {
+            /**
+             * @description Human-readable explanation of this occurrence.
+             * @example The request is invalid.
+             */
+            detail?: string;
+            /** @description Field-level validation errors (400 only). */
+            errors?: components["schemas"]["ProblemFieldErrorDto"][];
+            /**
+             * @description Path of the request that failed.
+             * @example /api/v1/movies
+             */
+            instance: string;
+            /**
+             * @description Request ID, also sent in the X-Request-Id header. Quote it in bug reports.
+             * @example 0b7c3c1e-6a43-4d47-9c39-2c6f1d1f8a52
+             */
+            requestId: string;
+            /**
+             * @description HTTP status code.
+             * @example 400
+             */
+            status: number;
+            /**
+             * @description Short summary of the problem type.
+             * @example Bad Request
+             */
+            title: string;
+            /**
+             * @description Problem type URI. `about:blank` means "see the status code".
+             * @example about:blank
+             */
+            type: string;
+        };
+        ProblemFieldErrorDto: {
+            /** @example title should not be empty */
+            message: string;
+            /**
+             * @description Dotted path of the invalid field: `title`, `directors.0.name`, `cursor`.
+             * @example title
+             */
+            path: string;
+        };
+        ProcessMemoryDto: {
+            /** @example 5000000 */
+            externalBytes: number;
+            /** @example 60000000 */
+            heapTotalBytes: number;
+            /** @example 40000000 */
+            heapUsedBytes: number;
+            /** @example 120000000 */
+            rssBytes: number;
+        };
+        RatingAggregateDto: {
+            /**
+             * @description Average score from 0 to 10; 0 when unrated.
+             * @example 7.9
+             */
+            ratingAvg: number;
+            /** @example 13 */
+            ratingCount: number;
+        };
+        RatingInputDto: {
+            /** @example 8 */
+            score: number;
+        };
+        RatingResultDto: {
+            /**
+             * @description Average score from 0 to 10; 0 when unrated.
+             * @example 7.9
+             */
+            ratingAvg: number;
+            /** @example 13 */
+            ratingCount: number;
+            /**
+             * @description The caller's score.
+             * @example 8
+             */
+            score: number;
+        };
         ReadyResponse: {
             /**
              * @example ready
              * @enum {string}
              */
             status: "ready";
+        };
+        RegisterDto: {
+            /** @example Ada */
+            displayName: string;
+            /**
+             * @description Stored lower-cased.
+             * @example ada@example.com
+             */
+            email: string;
+            /** @example correct horse battery */
+            password: string;
+        };
+        ReviewAuthorDto: {
+            /** @example Demo Member */
+            displayName: string;
+            /** @example 7 */
+            id: number;
+        };
+        ReviewDto: {
+            author: components["schemas"]["ReviewAuthorDto"];
+            /**
+             * @description The author's own rating of the movie, or null.
+             * @example 9
+             */
+            authorScore: number | null;
+            /** @example Still the best-looking film ever made. */
+            body: string;
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            createdAt: string;
+            /** @example 101 */
+            id: number;
+            /**
+             * @description True when the caller wrote this review.
+             * @example false
+             */
+            isMine: boolean;
+            /**
+             * @description Hidden reviews are shown only to their author and to editors.
+             * @example visible
+             */
+            status: components["schemas"]["ReviewStatus"];
+            /**
+             * Format: date-time
+             * @example 2026-12-18T10:00:00.000Z
+             */
+            updatedAt: string;
+        };
+        ReviewInputDto: {
+            /** @description Plain text. */
+            body: string;
+        };
+        ReviewModerationDto: {
+            /** @example hidden */
+            status: components["schemas"]["ReviewStatus"];
+        };
+        ReviewPage: {
+            items: components["schemas"]["ReviewDto"][];
+            /**
+             * @description Cursor for the next page; null on the last page.
+             * @example null
+             */
+            nextCursor: string | null;
+            /**
+             * @description Number of items matching the filters, across all pages.
+             * @example 42
+             */
+            total: number;
+        };
+        /**
+         * @description Hidden reviews are shown only to their author and to editors.
+         * @enum {string}
+         */
+        ReviewStatus: "visible" | "hidden";
+        /** @enum {string} */
+        Role: "member" | "editor" | "admin";
+        ScoreCountDto: {
+            /** @example 310 */
+            count: number;
+            /** @example 8 */
+            score: number;
+        };
+        StatsTotalsDto: {
+            /** @example 2 */
+            deletedMovies: number;
+            /** @example 3 */
+            hiddenReviews: number;
+            /**
+             * @description Movies not deleted.
+             * @example 500
+             */
+            movies: number;
+            /** @example 1500 */
+            ratings: number;
+            /** @example 120 */
+            reviews: number;
+            /** @example 48 */
+            users: number;
+            /** @example 230 */
+            watchlistItems: number;
+        };
+        TopRatedMovieDto: {
+            /** @example 42 */
+            id: number;
+            /** @example 8.7 */
+            ratingAvg: number;
+            /** @example 21 */
+            ratingCount: number;
+            /** @example Blade Runner */
+            title: string;
+            /** @example 1982 */
+            year: number;
+        };
+        UpdateMovieDto: {
+            /** @description In billing order; may be empty. */
+            cast?: components["schemas"]["CreditInputDto"][];
+            /** @example United States */
+            country?: string | null;
+            directors?: components["schemas"]["CreditInputDto"][];
+            /**
+             * @example [
+             *       "science-fiction",
+             *       "drama"
+             *     ]
+             */
+            genreSlugs?: components["schemas"]["GenreSlug"][];
+            /** @example English */
+            language?: string | null;
+            originalTitle?: string | null;
+            /** @example A linguist works with the military. */
+            overview?: string;
+            /**
+             * @description https URL of the poster image.
+             * @example https://upload.wikimedia.org/wikipedia/en/d/df/Arrival%2C_Movie_Poster.jpg
+             */
+            posterUrl?: string | null;
+            /** @example 116 */
+            runtimeMinutes?: number | null;
+            /** @example Arrival */
+            title?: string;
+            /**
+             * @description From 1888 to five years after the current year.
+             * @example 2016
+             */
+            year?: number;
+        };
+        UpdateUserDto: {
+            /** @description true disables the account, false enables it. */
+            disabled?: boolean;
+            /** @example editor */
+            role?: components["schemas"]["Role"];
+        };
+        UserDto: {
+            /** @example Demo Member */
+            displayName: string;
+            /** @example member@demo.local */
+            email: string;
+            /** @example 7 */
+            id: number;
+            /**
+             * @description Shared demo account: password changes and some admin actions are refused.
+             * @example false
+             */
+            isDemo: boolean;
+            /** @example member */
+            role: components["schemas"]["Role"];
+        };
+        ValueCountDto: {
+            /** @example 312 */
+            count: number;
+            /** @example English */
+            value: string;
         };
     };
     responses: never;
@@ -73,7 +1515,1732 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    HealthController_health: {
+    listAuditLog: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page (`nextCursor`). Omit for the first page. */
+                cursor?: string;
+                /** @description Page size. */
+                limit?: number;
+                /** @description Exact action. */
+                action?: string;
+                /** @description Exact entity type. */
+                entityType?: string;
+                /** @description Actor user id. */
+                actor?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryPage"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    exportData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    /** @description attachment; filename="movielib-export-<date>.json" */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminExportDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    resetDemoData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Demo data restored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminRuntimeDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getAdminStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminStatsDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page (`nextCursor`). Omit for the first page. */
+                cursor?: string;
+                /** @description Page size. */
+                limit?: number;
+                /** @description Substring of the e-mail address or display name. */
+                q?: string;
+                role?: components["schemas"]["Role"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    updateUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    revokeUserSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All sessions of the user ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponseDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Too many requests: retry after the number of seconds in the Retry-After header. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getCurrentUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponseDto"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordDto"];
+            };
+        };
+        responses: {
+            /** @description Password changed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Too many requests: retry after the number of seconds in the Retry-After header. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponseDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Conflicts with existing data. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Too many requests: retry after the number of seconds in the Retry-After header. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getCatalogFacets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogFacetsDto"];
+                };
+            };
+        };
+    };
+    listGenres: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenreListDto"];
+                };
+            };
+        };
+    };
+    listWatchlist: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page (`nextCursor`). Omit for the first page. */
+                cursor?: string;
+                /** @description Page size. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieSummaryPage"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    addToWatchlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movieId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description On the watchlist. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    removeFromWatchlist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                movieId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not on the watchlist. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getMeta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetaDto"];
+                };
+            };
+        };
+    };
+    listModerationQueue: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page (`nextCursor`). Omit for the first page. */
+                cursor?: string;
+                /** @description Page size. */
+                limit?: number;
+                /** @description Only reviews with this status. Omit for all. Newest first. */
+                status?: components["schemas"]["ReviewStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModerationReviewPage"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    listMovies: {
+        parameters: {
+            query?: {
+                /** @description Full-text search over title, original title, overview, directors and cast. */
+                q?: string;
+                /** @description Genre slugs; a movie must have all of them. Repeat it: `genre=drama&genre=war`. */
+                genre?: components["schemas"]["GenreSlug"][];
+                yearFrom?: number;
+                yearTo?: number;
+                /** @description Minutes. */
+                runtimeMin?: number;
+                /** @description Minutes. */
+                runtimeMax?: number;
+                /** @description Minimum average rating, 0 to 10. Unrated movies have 0. */
+                minRating?: number;
+                /** @description Original language, one of the values listed by `GET /catalog/facets`. */
+                language?: string;
+                /** @description Person id: movies this person directed or acted in. */
+                person?: number;
+                /** @description Sort order. Default: `relevance` when `q` is set, `popular` otherwise. `relevance` without `q` is a 400. */
+                sort?: components["schemas"]["MovieSort"];
+                /** @description Opaque cursor from the previous page (`nextCursor`). Omit for the first page. */
+                cursor?: string;
+                /** @description Page size. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieSummaryPage"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    createMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMovieDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieDetailDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieDetailDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    deleteMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    updateMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMovieDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieDetailDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    rateMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingResultDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    deleteRating: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatingAggregateDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    restoreMovie: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovieDetailDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    listMovieReviews: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page (`nextCursor`). Omit for the first page. */
+                cursor?: string;
+                /** @description Page size. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPage"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    createReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Conflicts with existing data. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    searchPeople: {
+        parameters: {
+            query?: {
+                /** @description Name prefix, case-insensitive. Omit to list people by name. */
+                q?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonListDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonDetailDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    deleteReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    updateReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    moderateReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewModerationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    interpretSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InterpretRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InterpretResultDto"];
+                };
+            };
+            /** @description Invalid request: see `errors` for the fields. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Not signed in, or the session has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Signed in without the required role, or the CSRF check failed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+            /** @description Too many requests: retry after the number of seconds in the Retry-After header. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDto"];
+                };
+            };
+        };
+    };
+    getHealth: {
         parameters: {
             query?: never;
             header?: never;
@@ -92,7 +3259,7 @@ export interface operations {
             };
         };
     };
-    HealthController_ready: {
+    getReadiness: {
         parameters: {
             query?: never;
             header?: never;
