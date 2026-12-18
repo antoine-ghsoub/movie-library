@@ -17,7 +17,7 @@
     "test": "pnpm --recursive run test && pnpm run test:tools",
     "gen:api": "pnpm --filter @movielib/api run openapi && pnpm --filter @movielib/api-client run gen",
     "check:api": "pnpm run gen:api && git diff --exit-code -- packages/api-client/openapi.json packages/api-client/src/schema.d.ts",
-    "verify": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run check:api",
+    "verify": "pnpm run lint && pnpm run format:check && pnpm run typecheck && pnpm run e2e:typecheck && pnpm run test && pnpm run build && pnpm run check:api",
     "test:tools": "node --test \"tools/build-seed/*.test.mjs\"",
     "e2e": "node e2e/support/ensure-build.mjs && playwright test",
     "e2e:report": "playwright show-report",
