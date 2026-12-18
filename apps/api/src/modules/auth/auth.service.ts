@@ -114,6 +114,9 @@ export class AuthService implements OnApplicationBootstrap {
         });
       } catch (error) {
         if (isUniqueViolation(error)) {
+          // Accepted trade-off: this 409 tells a caller that the address has an account. The app
+          // sends no e-mail, so it cannot give every sign-up the same "check your inbox" answer;
+          // the route allows 3 attempts per hour per IP, which bounds the probing.
           throw new ProblemException({
             status: HttpStatus.CONFLICT,
             detail: 'An account with this e-mail address already exists.',
