@@ -6,10 +6,11 @@ runs:
   steps:
     # Corepack must create the `pnpm` command before setup-node runs, because setup-node
     # asks pnpm for its store path to restore the cache. The shim downloads the exact pnpm
-    # version named in the `packageManager` field of package.json.
-    - name: Enable corepack
+    # version named in the `packageManager` field of package.json. Only the pnpm shim is
+    # enabled: a corepack `yarn` shim would warn when setup-node prints the yarn version.
+    - name: Enable pnpm through corepack
       shell: bash
-      run: corepack enable
+      run: corepack enable pnpm
 
     - name: Set up Node
       uses: actions/setup-node@v7
