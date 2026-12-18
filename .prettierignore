@@ -1,0 +1,14 @@
+# Prettier already skips everything in .gitignore. These are tracked or local files it must not touch.
+pnpm-lock.yaml
+
+# Generated: written by `pnpm gen:api` and checked for drift by `pnpm check:api`.
+packages/api-client/openapi.json
+packages/api-client/src/schema.d.ts
+
+# Generated seed snapshot (written by tools/build-seed).
+apps/api/seed/
+
+# Local planning notes, excluded from git through .git/info/exclude.
+/PLAN.md
+/REPLY-TO-*.md
+/NOTES-*.md

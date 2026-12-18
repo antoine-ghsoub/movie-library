@@ -1,0 +1,30 @@
+packages:
+  - apps/*
+  - packages/*
+
+# `pnpm add` writes exact versions; every dependency in this repository is pinned.
+savePrefix: ''
+
+# Refuse to install a package whose `engines` field rules out our Node version (22.16+).
+engineStrict: true
+
+# Windows path length. The default (60 characters on Windows) makes the folder names
+# under node_modules/.pnpm long enough that deep files inside packages cross the
+# 260-character limit when the repository itself lives in a deep folder or a git worktree.
+# Longer names are cut and suffixed with a hash, so they stay unique.
+virtualStoreDirMaxLength: 30
+
+# pnpm 10 does not run dependency install scripts unless the package is listed here.
+# esbuild (used by drizzle-kit) and @swc/core (used by the API tests) only use their
+# postinstall step to check or link their prebuilt native binary.
+onlyBuiltDependencies:
+  - '@swc/core'
+  - esbuild
+
+# Install scripts we skip on purpose (listing them also silences pnpm's warning):
+# - better-sqlite3 13 ships prebuilt binaries for every platform we use; pnpm only sees its
+#   binding.gyp and would compile SQLite from source with node-gyp, which needs a C++ toolchain.
+# - @scarf/scarf (pulled in by swagger-ui-dist) only sends install telemetry.
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+  - better-sqlite3

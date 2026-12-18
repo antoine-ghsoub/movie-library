@@ -1,0 +1,23 @@
+# Keep the build context small and free of local state. Dependencies are installed inside the image.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.github
+.claude
+.cache
+playwright-report
+test-results
+data
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+*.log
+
+# Local planning notes (never committed).
+PLAN.md
+REPLY-TO-*.md
+NOTES-*.md

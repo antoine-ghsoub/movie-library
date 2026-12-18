@@ -2,6 +2,11 @@ node_modules/
 dist/
 build/
 coverage/
+*.tsbuildinfo
+.eslintcache
+# Machine-local pnpm settings (see scripts/use-short-virtual-store.mjs). Shared settings
+# live in pnpm-workspace.yaml.
+.npmrc
 .env
 .env.*
 !.env.example
