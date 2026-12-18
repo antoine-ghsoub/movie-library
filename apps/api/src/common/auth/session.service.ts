@@ -1,11 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { and, eq, gt, lte, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, lte, ne, notInArray } from 'drizzle-orm';
 import { DatabaseService } from '../../db/database.service.js';
 import { sessions, users } from '../../db/schema.js';
 import type { AuthUser } from './auth-user.js';
 
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Sessions kept per user. The demo accounts are shared by every visitor, so without a cap their
+ * sessions would pile up for a week; a new sign-in ends the oldest beyond this number.
+ */
+export const MAX_SESSIONS_PER_USER = 50;
 
 /** `last_seen_at` is rewritten at most this often, so reads do not turn into writes. */
 const LAST_SEEN_RESOLUTION_MS = 5 * 60 * 1000;
@@ -27,7 +33,10 @@ function hashToken(token: string): string {
 export class SessionService {
   constructor(private readonly database: DatabaseService) {}
 
-  /** Starts a session for the user and returns the raw token to put in the cookie. */
+  /**
+   * Starts a session for the user and returns the raw token to put in the cookie. Ends the user's
+   * oldest sessions beyond MAX_SESSIONS_PER_USER.
+   */
   create(userId: number, now: Date = new Date()): string {
     const token = randomBytes(32).toString('base64url');
     this.database.transaction((tx) => {
@@ -41,6 +50,16 @@ export class SessionService {
           expiresAt: new Date(now.getTime() + SESSION_TTL_MS),
           lastSeenAt: now,
         })
+        .run();
+      // Newest first; the id breaks ties between sessions created in the same millisecond.
+      const newest = tx
+        .select({ id: sessions.id })
+        .from(sessions)
+        .where(eq(sessions.userId, userId))
+        .orderBy(desc(sessions.createdAt), desc(sessions.id))
+        .limit(MAX_SESSIONS_PER_USER);
+      tx.delete(sessions)
+        .where(and(eq(sessions.userId, userId), notInArray(sessions.id, newest)))
         .run();
     });
     return token;

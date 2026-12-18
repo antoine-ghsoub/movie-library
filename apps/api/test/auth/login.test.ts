@@ -1,8 +1,10 @@
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CSRF_HEADER, CSRF_HEADER_VALUE } from '../../src/common/auth/csrf.guard.js';
 import { PasswordService } from '../../src/common/auth/password.service.js';
 import { SessionService } from '../../src/common/auth/session.service.js';
+import { sessions as sessionRows } from '../../src/db/schema.js';
 import { anonymous, loginAs } from '../helpers/agents.js';
 import { createTestApp, type TestApp } from '../helpers/create-test-app.js';
 import { createUser, TEST_PASSWORD } from '../helpers/factories.js';
@@ -137,6 +139,28 @@ describe('auth sessions', () => {
       const response = await anonymous(t).post(LOGIN).send(body).expect(400);
 
       expect(response.body.errors.length).toBeGreaterThan(0);
+    });
+
+    it('keeps the 50 newest sessions of an account, like a shared demo account', async () => {
+      const user = createUser(t.db, { isDemo: true });
+      const other = createUser(t.db);
+      const othersToken = sessions.create(other.id);
+
+      const tokens: string[] = [];
+      for (let i = 0; i < 51; i++) {
+        const response = await anonymous(t)
+          .post(LOGIN)
+          .send({ email: user.email, password: TEST_PASSWORD })
+          .expect(200);
+        tokens.push(setCookieOf(response).value);
+      }
+
+      const rows = t.db.select().from(sessionRows).where(eq(sessionRows.userId, user.id)).all();
+      expect(rows).toHaveLength(50);
+      expect(sessions.resolve(tokens[0]!)).toBeNull();
+      expect(sessions.resolve(tokens[1]!)?.id).toBe(user.id);
+      expect(sessions.resolve(tokens[50]!)?.id).toBe(user.id);
+      expect(sessions.resolve(othersToken)?.id).toBe(other.id);
     });
 
     it('requires the CSRF header (login CSRF)', async () => {
