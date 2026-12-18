@@ -1,24 +1,19 @@
-import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router';
+import { api, unwrap } from '@/api/client';
+import { describeApiError } from '@/api/problem';
+import { isAccountScopedQuery, meQueryOptions, queryKeys } from '@/api/queries';
+import type { User } from '@/api/types';
 import { roleAtLeast, type Role } from '@/lib/roles';
+import { showToast } from '@/lib/toast';
 
 /**
- * The signed-in user, read from the React Query cache under `sessionQueryKey`.
- *
- * STAGE A STUB: the query below always resolves to "anonymous". The foundation's Stage B
- * replaces `sessionQueryOptions` with a call to GET /auth/me and `useSignOut` with
- * POST /auth/logout. The exported names and return shapes stay the same, so code written
- * against them now keeps working. Tests set the user through `renderWithProviders(ui, { user })`.
+ * The signed-in user, from GET /api/v1/auth/me, cached under `sessionQueryKey`. The root route
+ * loads it before the first page renders. Sign-in, sign-out and an expired session (any 401)
+ * update the cache directly. Tests set the user through `renderWithProviders(ui, { user })`.
  */
-export interface SessionUser {
-  id: number;
-  email: string;
-  displayName: string;
-  role: Role;
-  /** A shared demo account (member@demo.local, editor@demo.local, ...). */
-  isDemo: boolean;
-}
+export type SessionUser = User;
 
 export interface Session {
   user: SessionUser | null;
@@ -29,14 +24,8 @@ export interface Session {
   hasRole: (minRole: Role) => boolean;
 }
 
-export const sessionQueryKey = ['session'] as const;
-
-export const sessionQueryOptions = queryOptions({
-  queryKey: sessionQueryKey,
-  queryFn: async (): Promise<SessionUser | null> => null,
-  // The session only changes through sign-in, sign-out or a 401, which update the cache.
-  staleTime: Infinity,
-});
+export const sessionQueryKey = queryKeys.me;
+export const sessionQueryOptions = meQueryOptions;
 
 export function useSession(): Session {
   const { data, isPending } = useQuery(sessionQueryOptions);
@@ -54,17 +43,82 @@ export function useSession(): Session {
   );
 }
 
-/** Signs out, forgets everything cached for the user and returns to the catalog. */
-export function useSignOut() {
+/** Puts `user` (or nobody) in the session and refreshes everything that depends on the account. */
+async function switchAccount(queryClient: QueryClient, user: SessionUser | null) {
+  queryClient.setQueryData(sessionQueryKey, user);
+  // Reset rather than invalidate: no screen may keep showing the previous account's data
+  // (watchlist flags, own reviews) while the new answers load.
+  await queryClient.resetQueries({ predicate: isAccountScopedQuery });
+}
+
+/**
+ * For the sign-in and sign-up pages: call it with the `user` from the API's answer. The guest
+ * guard on those pages then sends the user on to `?next=` or the catalog.
+ */
+export function useCompleteSignIn() {
   const queryClient = useQueryClient();
+  return useCallback((user: SessionUser) => switchAccount(queryClient, user), [queryClient]);
+}
+
+/**
+ * Sign-out happens in two steps. useSignOut ends the server session and navigates to the
+ * catalog, marking that navigation with a token in its history state; useSignOutCompletion, in
+ * the root layout, forgets the user once the catalog has rendered. Forgetting the user any
+ * earlier, while a protected page is still on screen, would make its guard redirect to /login.
+ * (A synchronous navigation is not enough: a lazily loaded page can still render a moment late.)
+ */
+const SIGN_OUT_STATE = 'movielib:signOut';
+let pendingSignOut: string | null = null;
+
+/**
+ * Signs out (POST /auth/logout), returns to the catalog and forgets everything cached for the
+ * account. On failure the user stays signed in and a toast says why. Works inside the app's
+ * routes (the root layout completes it).
+ */
+export function useSignOut() {
   const navigate = useNavigate();
 
   return useCallback(async () => {
-    // STAGE A STUB: Stage B calls POST /auth/logout first.
-    // Leave the page before forgetting the user: on a protected page, clearing the session
-    // first would make its guard redirect to /login instead.
-    await navigate('/');
-    queryClient.setQueryData(sessionQueryKey, null);
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionQueryKey[0] });
-  }, [queryClient, navigate]);
+    try {
+      await unwrap(api.POST('/api/v1/auth/logout'));
+    } catch (error) {
+      showToast('error', 'You are still signed in.', { description: describeApiError(error) });
+      return;
+    }
+    // Not crypto.randomUUID: the demo runs over plain HTTP, which is not a secure context.
+    const token = `${Date.now()}-${Math.random()}`;
+    pendingSignOut = token;
+    await navigate('/', { state: { [SIGN_OUT_STATE]: token } });
+  }, [navigate]);
+}
+
+/** Root layout only: completes a sign-out once the page it navigated to has rendered. */
+export function useSignOutCompletion() {
+  const location = useLocation();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const state: unknown = location.state;
+    const token =
+      typeof state === 'object' && state !== null
+        ? (state as Record<string, unknown>)[SIGN_OUT_STATE]
+        : undefined;
+    // The module variable makes it one-shot: Back or a reload onto this entry does nothing.
+    if (token === undefined || token !== pendingSignOut) return;
+    pendingSignOut = null;
+    void switchAccount(queryClient, null);
+    showToast('message', 'You are signed out.');
+  }, [location, queryClient]);
+}
+
+/**
+ * Turns the app anonymous when the API answers 401 to a signed-in user (the session expired or
+ * an admin ended it). Route guards then ask for a sign-in. Mounted once, by AppProviders.
+ */
+export function handleSessionExpired(queryClient: QueryClient) {
+  if (!queryClient.getQueryData(sessionQueryKey)) return;
+  void switchAccount(queryClient, null);
+  showToast('message', 'Your session has ended.', {
+    description: 'Sign in again to continue.',
+  });
 }

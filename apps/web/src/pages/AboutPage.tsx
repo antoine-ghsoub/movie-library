@@ -1,9 +1,18 @@
+import { useMeta } from '@/api/queries';
 import { PageHeading } from '@/components/layout/PageHeading';
 import { usePageTitle } from '@/lib/page-title';
+
+/** Builds without a known value report "unknown" (APP_VERSION and GIT_SHA unset). */
+function known(value: string): string | null {
+  return value && value !== 'unknown' ? value : null;
+}
 
 /** What the app is, data credits and the running version. Linked from the header. */
 export function AboutPage() {
   usePageTitle('About & credits');
+  const meta = useMeta();
+  const version = known(meta.version);
+  const commit = known(meta.gitSha);
 
   return (
     <article className="mx-auto grid max-w-2xl gap-10 py-4">
@@ -36,12 +45,19 @@ export function AboutPage() {
         <h2 id="version-heading" className="font-display text-2xl font-semibold tracking-tight">
           Version
         </h2>
-        {/* Filled from GET /meta once the API client is wired in (foundation Stage B). */}
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
           <dt className="text-muted-foreground">Version</dt>
-          <dd className="tnum">Not available yet</dd>
+          <dd className="tnum">{version ?? 'Development build'}</dd>
           <dt className="text-muted-foreground">Commit</dt>
-          <dd className="tnum">Not available yet</dd>
+          <dd className="tnum font-mono">
+            {commit ? (
+              <abbr title={commit} className="no-underline">
+                {commit.slice(0, 7)}
+              </abbr>
+            ) : (
+              'Not recorded'
+            )}
+          </dd>
         </dl>
       </section>
     </article>

@@ -1,4 +1,5 @@
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router';
+import { isApiError } from '@/api/error';
 import { Button } from '@/components/ui/button';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { StatusPage } from '@/pages/StatusPage';
@@ -19,10 +20,19 @@ function ErrorContent() {
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFoundPage />;
 
   const chunkFailed = isChunkLoadError(error);
+  // The root loader (session, settings) or a page loader could not reach a working API.
+  const serverDown = isApiError(error) && (error.isNetworkError || error.status >= 500);
+  const status = isRouteErrorResponse(error) || isApiError(error) ? error.status : 0;
   return (
     <StatusPage
-      eyebrow={isRouteErrorResponse(error) ? `Error ${error.status}` : 'Error'}
-      title={chunkFailed ? 'This page could not load' : 'Something went wrong'}
+      eyebrow={status > 0 ? `Error ${status}` : 'Error'}
+      title={
+        chunkFailed
+          ? 'This page could not load'
+          : serverDown
+            ? 'The server is not answering'
+            : 'Something went wrong'
+      }
       actions={
         <>
           <Button onClick={() => window.location.reload()}>Reload the page</Button>
@@ -37,7 +47,9 @@ function ErrorContent() {
       <p>
         {chunkFailed
           ? 'The app may have been updated while you were using it. Reloading usually fixes this.'
-          : 'An unexpected error stopped this page. Reloading may help; if not, try again later.'}
+          : serverDown
+            ? 'Check your connection, then reload. If the server is restarting, give it a minute.'
+            : 'An unexpected error stopped this page. Reloading may help; if not, try again later.'}
       </p>
     </StatusPage>
   );

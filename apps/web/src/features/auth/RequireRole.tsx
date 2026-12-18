@@ -34,8 +34,8 @@ export function RequireRole({ minRole, children }: { minRole: Role; children?: R
 
 /**
  * For /login and /register: a signed-in user is sent on to `?next=` (if it is a path on this
- * site) or to the catalog. This also completes a sign-in: once the login page puts the user in
- * the session cache, this guard redirects.
+ * site) or to the catalog. This also completes a sign-in: once the login or sign-up page passes
+ * the API's user to `useCompleteSignIn()`, this guard redirects.
  */
 export function RequireGuest({ children }: { children?: ReactNode }) {
   const { user, isLoading } = useSession();
