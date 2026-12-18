@@ -33,7 +33,10 @@ describe('route changes', () => {
 
     expect(router.state.location.search).toBe('?genre=drama');
     expect(themeToggle).toHaveFocus();
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    // The catalog has live regions of its own; the route announcer's is the one outside <main>.
+    const main = screen.getByRole('main');
+    const announcer = screen.getAllByRole('status').find((region) => !main.contains(region));
+    expect(announcer).toBeEmptyDOMElement();
   });
 
   it('marks the current section in the navigation', async () => {
