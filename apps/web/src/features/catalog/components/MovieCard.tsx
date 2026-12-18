@@ -1,8 +1,7 @@
-// STUB from the web foundation: the catalog feature replaces this component's body.
-// The props below are a frozen contract: other features (watchlist page, ...) already use them.
-import type { ReactNode } from 'react';
-import { Link } from 'react-router';
+import { useId, type ReactNode } from 'react';
+import { Link, useViewTransitionState } from 'react-router';
 import { PosterImage } from '@/components/media/PosterImage';
+import { RatingStars } from '@/components/media/RatingStars';
 
 /**
  * What a card needs to show one film. Features map the API's movie DTO to this shape, so the
@@ -32,21 +31,70 @@ export interface MovieCardProps {
    * e.g. `<WatchlistButton movieId={movie.id} inWatchlist={movie.inWatchlist} size="sm" />`.
    */
   actions?: ReactNode;
+  /**
+   * Animate the poster into the detail page (a view transition). Pass `useViewTransition()`
+   * from lib/motion.ts, called once for the whole list; it is false under reduced motion.
+   */
+  viewTransition?: boolean;
 }
 
-export function MovieCard({ movie, priority = false, actions }: MovieCardProps) {
+/**
+ * The view-transition-name of a film's poster. The detail page gives its poster the same name,
+ * so the browser morphs one into the other.
+ */
+export function posterTransitionName(movieId: number): string {
+  return `poster-${movieId}`;
+}
+
+/** How many genres a card lists; the detail page has them all. */
+const CARD_GENRES = 2;
+
+/**
+ * One film in a grid: poster and title link to the detail page; year, genres and rating below.
+ * The link is named by the title alone (the poster's alt text would repeat it).
+ */
+export function MovieCard({
+  movie,
+  priority = false,
+  actions,
+  viewTransition = false,
+}: MovieCardProps) {
+  const titleId = useId();
+  const to = `/movies/${movie.id}`;
+  // Only the card being opened carries the name: names must be unique on the page, and every
+  // named element is captured during a transition.
+  const isTransitioning = useViewTransitionState(to);
+  const genres = movie.genres.slice(0, CARD_GENRES).join(', ');
+
   return (
-    <article className="grid gap-2">
-      <Link to={`/movies/${movie.id}`} className="grid gap-2 rounded-md">
+    <article className="group grid content-start gap-2">
+      <Link
+        to={to}
+        viewTransition={viewTransition}
+        aria-labelledby={titleId}
+        className="grid gap-2.5 rounded-md"
+      >
         <PosterImage
           title={movie.title}
           year={movie.year}
           src={movie.posterUrl}
           priority={priority}
+          style={
+            isTransitioning ? { viewTransitionName: posterTransitionName(movie.id) } : undefined
+          }
         />
-        <span className="font-medium leading-snug">{movie.title}</span>
+        <span
+          id={titleId}
+          className="line-clamp-2 leading-snug font-medium motion-colors group-hover:text-primary"
+        >
+          {movie.title}
+        </span>
       </Link>
-      <span className="tnum text-sm text-muted-foreground">{movie.year}</span>
+      <p className="-mt-1 text-sm text-muted-foreground">
+        <span className="tnum">{movie.year}</span>
+        {genres && <span> · {genres}</span>}
+      </p>
+      <RatingStars value={movie.ratingAvg} count={movie.ratingCount} />
       {actions}
     </article>
   );
