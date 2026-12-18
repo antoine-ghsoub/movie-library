@@ -1,25 +1,26 @@
 import { z } from 'zod';
+import { queryKeys } from '@/api/queries';
+import {
+  GENRE_SLUGS,
+  MOVIE_SORTS,
+  type GenreSlug,
+  type MovieFilters,
+  type MovieListQuery,
+  type MovieSort,
+} from '@/api/types';
 
 /**
  * Catalog search, filter and sort state, kept in the URL so that Back undoes a change and a
- * shared link reproduces the view. The parameter names are the API's (GET /movies), so the
- * same object can be sent to the server.
+ * shared link reproduces the view. The parameter names and value rules are the API's
+ * (GET /api/v1/movies), so the same values can be sent to the server.
  *
  * Parsing never throws: a value that is malformed or out of range is dropped (treated as not
- * set) instead of breaking the page, because anyone can type a URL.
+ * set) instead of breaking the page, because anyone can type a URL. Whatever survives parsing
+ * is valid for the API, which answers 400 to anything else.
  */
 
-export const SORT_OPTIONS = [
-  'popular',
-  'relevance',
-  'title',
-  'year',
-  '-year',
-  '-rating',
-  '-created',
-] as const;
-export type SortOption = (typeof SORT_OPTIONS)[number];
-export const DEFAULT_SORT: SortOption = 'popular';
+export const SORT_OPTIONS = MOVIE_SORTS;
+export type SortOption = MovieSort;
 
 export const SORT_LABELS: Record<SortOption, string> = {
   popular: 'Most popular',
@@ -31,14 +32,35 @@ export const SORT_LABELS: Record<SortOption, string> = {
   '-created': 'Recently added',
 };
 
-export const YEAR_RANGE = { min: 1870, max: 2100 } as const;
+/**
+ * The order the API uses when `sort` is not given: best match for a text search, most popular
+ * otherwise. The URL and the request leave `sort` out when it equals this.
+ */
+export function defaultSortFor(q: string): SortOption {
+  return q ? 'relevance' : 'popular';
+}
+
+/** The order in effect: the chosen sort, or the default for the current search. */
+export function effectiveSort(filters: Pick<CatalogFilters, 'q' | 'sort'>): SortOption {
+  return filters.sort ?? defaultSortFor(filters.q);
+}
+
+/** Sorts that make sense for the current search; `relevance` needs search text. */
+export function sortOptionsFor(q: string): readonly SortOption[] {
+  return q ? SORT_OPTIONS : SORT_OPTIONS.filter((sort) => sort !== 'relevance');
+}
+
+/** The API's limits for filter values (a filter year may lie beyond any movie's year). */
+export const YEAR_RANGE = { min: 1888, max: 2100 } as const;
 export const RUNTIME_RANGE = { min: 1, max: 1000 } as const;
+const MAX_QUERY_LENGTH = 200;
+const MAX_LANGUAGE_LENGTH = 40;
 
 export interface CatalogFilters {
   /** Free-text search; '' when there is none. */
   q: string;
-  /** Genre slugs, deduplicated and sorted so equal filters always look the same. */
-  genre: string[];
+  /** Genre slugs, deduplicated and in a fixed order so equal filters always look the same. */
+  genre: GenreSlug[];
   yearFrom?: number;
   yearTo?: number;
   /** Minutes. */
@@ -46,14 +68,22 @@ export interface CatalogFilters {
   runtimeMax?: number;
   /** Lowest average rating, above 0 and at most 10. */
   minRating?: number;
-  /** Language code, e.g. "en" or "fr". */
+  /** Original language as listed by GET /catalog/facets, e.g. "English". */
   language?: string;
-  /** Person identifier from GET /people (a director or cast member). */
-  person?: string;
-  sort: SortOption;
+  /** Person id from GET /people: films this person directed or acted in. */
+  person?: number;
+  /**
+   * The chosen order. Absent means the default for the search (see defaultSortFor); parsing
+   * drops a sort equal to that default, so changing `q` changes the order with it.
+   */
+  sort?: SortOption;
 }
 
-export const DEFAULT_FILTERS: CatalogFilters = { q: '', genre: [], sort: DEFAULT_SORT };
+// CatalogFilters must stay sendable as the API's filters (the AI search returns those too).
+type AssertAssignable<T extends MovieFilters> = T;
+export type CatalogFiltersMatchApi = AssertAssignable<CatalogFilters>;
+
+export const DEFAULT_FILTERS: CatalogFilters = { q: '', genre: [] };
 
 /** Order of keys in serialized URLs, so equal filters always produce the same string. */
 const PARAM_ORDER = [
@@ -69,24 +99,40 @@ const PARAM_ORDER = [
   'sort',
 ] as const;
 
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const GENRE_ORDER = new Map<string, number>(GENRE_SLUGS.map((slug, index) => [slug, index]));
+
+function isGenreSlug(value: string): value is GenreSlug {
+  return GENRE_ORDER.has(value);
+}
 
 /** An optional field: anything invalid becomes undefined instead of an error. */
 function lenient<T extends z.ZodType>(schema: T) {
   return schema.optional().catch(undefined);
 }
 
-const integerIn = (min: number, max: number) => lenient(z.coerce.number().int().min(min).max(max));
+/** Digits only, so "1e3", "0x10" or " 42" are not read as numbers. */
+const integerIn = (min: number, max: number) =>
+  lenient(
+    z
+      .string()
+      .regex(/^\d{1,9}$/)
+      .transform(Number)
+      .pipe(z.number().int().min(min).max(max)),
+  );
 
 const filtersSchema = z.object({
-  q: z.string().trim().max(200).catch(''),
+  q: z
+    .string()
+    .trim()
+    .transform((value) => value.slice(0, MAX_QUERY_LENGTH).trim())
+    .catch(''),
   genre: z
     .array(z.string())
     .catch([])
     .transform((values) =>
       [...new Set(values.map((value) => value.trim().toLowerCase()))]
-        .filter((value) => value.length <= 40 && SLUG.test(value))
-        .sort(),
+        .filter(isGenreSlug)
+        .sort((a, b) => (GENRE_ORDER.get(a) ?? 0) - (GENRE_ORDER.get(b) ?? 0)),
     ),
   yearFrom: integerIn(YEAR_RANGE.min, YEAR_RANGE.max),
   yearTo: integerIn(YEAR_RANGE.min, YEAR_RANGE.max),
@@ -95,24 +141,12 @@ const filtersSchema = z.object({
   minRating: lenient(
     z.coerce
       .number()
-      .gt(0)
-      .max(10)
-      .transform((value) => Math.round(value * 10) / 10),
+      .transform((value) => Math.round(value * 10) / 10)
+      .pipe(z.number().gt(0).max(10)),
   ),
-  language: lenient(
-    z
-      .string()
-      .trim()
-      .toLowerCase()
-      .regex(/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/),
-  ),
-  person: lenient(
-    z
-      .string()
-      .trim()
-      .regex(/^[A-Za-z0-9_-]{1,64}$/),
-  ),
-  sort: z.enum(SORT_OPTIONS).catch(DEFAULT_SORT),
+  language: lenient(z.string().trim().min(1).max(MAX_LANGUAGE_LENGTH)),
+  person: integerIn(1, Number.MAX_SAFE_INTEGER),
+  sort: lenient(z.enum(SORT_OPTIONS)),
 });
 
 /** Swaps a reversed range ("from 2000 to 1990") instead of dropping it: the intent is clear. */
@@ -141,8 +175,11 @@ export function parseFilters(input: URLSearchParams | string): CatalogFilters {
 
   const [yearFrom, yearTo] = orderRange(parsed.yearFrom, parsed.yearTo);
   const [runtimeMin, runtimeMax] = orderRange(parsed.runtimeMin, parsed.runtimeMax);
-  // Relevance only means something for a text search.
-  const sort = parsed.sort === 'relevance' && parsed.q === '' ? DEFAULT_SORT : parsed.sort;
+  // The default for the search is implied, and relevance without search text is a 400.
+  const sort =
+    parsed.sort === defaultSortFor(parsed.q) || (parsed.sort === 'relevance' && !parsed.q)
+      ? undefined
+      : parsed.sort;
 
   return withoutUndefined({ ...parsed, yearFrom, yearTo, runtimeMin, runtimeMax, sort });
 }
@@ -166,13 +203,33 @@ export function serializeFilters(filters: Partial<CatalogFilters>): URLSearchPar
       for (const slug of normalized.genre) params.append('genre', slug);
     } else if (key === 'q') {
       if (normalized.q) params.set('q', normalized.q);
-    } else if (key === 'sort') {
-      if (normalized.sort !== DEFAULT_SORT) params.set('sort', normalized.sort);
     } else if (value !== undefined) {
       params.set(key, String(value));
     }
   }
   return params;
+}
+
+/**
+ * The query for GET /api/v1/movies: only the filters that are set (the API rejects unknown
+ * keys and empty values) and no `sort` when it is the default for the search.
+ */
+export function toMovieListQuery(
+  filters: Partial<CatalogFilters>,
+  page: { cursor?: string; limit?: number } = {},
+): MovieListQuery {
+  const { q, genre, ...rest } = normalize(filters);
+  const query: MovieListQuery = { ...rest };
+  if (q) query.q = q;
+  if (genre.length > 0) query.genre = genre;
+  if (page.cursor !== undefined) query.cursor = page.cursor;
+  if (page.limit !== undefined) query.limit = page.limit;
+  return query;
+}
+
+/** Filters from the API's shape (an AI search result) to the catalog's, validated the same way. */
+export function fromMovieFilters(filters: MovieFilters): CatalogFilters {
+  return normalize({ ...filters, q: filters.q ?? '', genre: filters.genre ?? [] });
 }
 
 /** Fills defaults and drops invalid values, by going through the same parser as URLs. */
@@ -187,10 +244,11 @@ function normalize(filters: Partial<CatalogFilters>): CatalogFilters {
 
 /**
  * React Query key for a catalog page list. Built from the serialized form, so filters that
- * produce the same URL share one cache entry. Invalidate every list with `['movies', 'list']`.
+ * produce the same URL share one cache entry. Invalidate every list with
+ * `queryKeys.movies.lists`.
  */
 export function filtersToQueryKey(filters: Partial<CatalogFilters>) {
-  return ['movies', 'list', serializeFilters(filters).toString()] as const;
+  return queryKeys.movies.list(serializeFilters(filters).toString());
 }
 
 /**
@@ -210,9 +268,11 @@ export function countActiveFilters(filters: CatalogFilters): number {
 
 /** Display names the URL does not carry. Without them, chips fall back to the raw value. */
 export interface FilterLabelLookup {
-  genreName?: (slug: string) => string | undefined;
-  personName?: (id: string) => string | undefined;
-  languageName?: (code: string) => string | undefined;
+  /** From GET /genres or the facets, e.g. "science-fiction" to "Science Fiction". */
+  genreName?: (slug: GenreSlug) => string | undefined;
+  /** From GET /people/{id} (or the picker's last answer): the URL only has the id. */
+  personName?: (id: number) => string | undefined;
+  languageName?: (language: string) => string | undefined;
 }
 
 export interface FilterChipModel {
@@ -221,16 +281,6 @@ export interface FilterChipModel {
   label: string;
   /** The filters with this one removed, ready for serializeFilters. */
   without: CatalogFilters;
-}
-
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language', fallback: 'code' });
-
-function defaultLanguageName(code: string): string {
-  try {
-    return languageNames.of(code) ?? code;
-  } catch {
-    return code;
-  }
 }
 
 function rangeLabel(from: number | undefined, to: number | undefined, unit = ''): string {
@@ -276,10 +326,10 @@ export function getFilterChips(
     });
   }
   if (filters.language !== undefined) {
-    const code = filters.language;
+    const language = filters.language;
     chips.push({
       id: 'language',
-      label: lookup.languageName?.(code) ?? defaultLanguageName(code),
+      label: lookup.languageName?.(language) ?? language,
       without: withoutUndefined({ ...filters, language: undefined }),
     });
   }
@@ -287,7 +337,7 @@ export function getFilterChips(
     const id = filters.person;
     chips.push({
       id: 'person',
-      label: `With ${lookup.personName?.(id) ?? id}`,
+      label: `With ${lookup.personName?.(id) ?? `person ${id}`}`,
       without: withoutUndefined({ ...filters, person: undefined }),
     });
   }
