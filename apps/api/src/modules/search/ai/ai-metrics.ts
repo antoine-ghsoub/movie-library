@@ -35,6 +35,7 @@ export class AiMetrics {
   private fallbacks = 0;
   private lastCallAt: number | null = null;
   private lastDurationMs: number | null = null;
+  private queueGauge: () => number = () => 0;
 
   constructor(@Inject(APP_CONFIG) config: AppConfig) {
     this.mode = aiMode(config);
@@ -61,6 +62,16 @@ export class AiMetrics {
 
   recordFallback(): void {
     this.fallbacks++;
+  }
+
+  /** Lets the owner of the request queue report how many requests are waiting. */
+  observeQueue(gauge: () => number): void {
+    this.queueGauge = gauge;
+  }
+
+  /** Requests waiting for the single AI slot right now. */
+  queued(): number {
+    return this.queueGauge();
   }
 
   snapshot(): AiMetricsSnapshot {

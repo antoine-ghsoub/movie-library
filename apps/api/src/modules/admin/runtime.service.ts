@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../../config/app-config.js';
 import { DatabaseService } from '../../db/database.service.js';
+import { AiMetrics } from '../search/ai/ai-metrics.js';
 import { readCgroupMemory } from './cgroup-memory.js';
 import type { AdminRuntimeDto, AiCountersDto } from './dto/admin.dto.js';
 
@@ -34,6 +35,7 @@ export class RuntimeService implements OnApplicationBootstrap, OnModuleDestroy {
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly database: DatabaseService,
+    private readonly aiMetrics: AiMetrics,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -72,13 +74,16 @@ export class RuntimeService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private readAiCounters(): AiCountersDto {
-    // Wired to the search module's AiMetrics by the integrator.
+    const metrics = this.aiMetrics.snapshot();
     return {
-      mode: this.config.ai ? 'live' : 'fake',
-      calls: 0,
-      failures: 0,
-      cacheHits: 0,
-      queued: 0,
+      mode: metrics.mode,
+      calls: metrics.calls,
+      failures: Object.values(metrics.failuresByKind).reduce((sum, count) => sum + count, 0),
+      cacheHits: metrics.cacheHits,
+      queued: this.aiMetrics.queued(),
+      fallbacks: metrics.fallbacks,
+      lastCallAt: metrics.lastCallAt,
+      lastDurationMs: metrics.lastDurationMs,
     };
   }
 }

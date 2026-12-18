@@ -93,7 +93,9 @@ export class SearchService implements OnModuleDestroy {
     private readonly repository: SearchRepository,
     private readonly metrics: AiMetrics,
     private readonly clock: Clock,
-  ) {}
+  ) {
+    metrics.observeQueue(() => this.queue.waitingCount);
+  }
 
   async interpret(query: string, userId: number): Promise<InterpretOutcome> {
     const now = this.clock.now();

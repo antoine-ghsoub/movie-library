@@ -47,7 +47,16 @@ describe('admin endpoints', () => {
       gitSha: t.config.gitSha,
       uptimeSeconds: expect.any(Number),
       nodeVersion: process.version,
-      ai: { mode: 'fake', calls: 0, failures: 0, cacheHits: 0, queued: 0 },
+      ai: {
+        mode: 'fake',
+        calls: 0,
+        failures: 0,
+        cacheHits: 0,
+        queued: 0,
+        fallbacks: 0,
+        lastCallAt: null,
+        lastDurationMs: null,
+      },
     });
     expect(body.eventLoopDelay.p50Ms).toBeGreaterThanOrEqual(0);
     expect(body.eventLoopDelay.p99Ms).toBeGreaterThanOrEqual(body.eventLoopDelay.p50Ms);

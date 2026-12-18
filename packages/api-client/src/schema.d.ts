@@ -713,7 +713,23 @@ export interface components {
              * @example 1
              */
             failures: number;
-            /** @description `fake`: AI_API_URL is not set and a local parser answers. */
+            /**
+             * @description Answers produced by the rule-based fallback instead of the AI.
+             * @example 2
+             */
+            fallbacks: number;
+            /**
+             * Format: date-time
+             * @description When the AI endpoint was last called; null if never.
+             * @example 2026-01-01T12:00:00.000Z
+             */
+            lastCallAt: string | null;
+            /**
+             * @description How long the last AI call took, in milliseconds; null if never.
+             * @example 9800
+             */
+            lastDurationMs: number | null;
+            /** @description `live`: the AI endpoint is configured. `fake`: it is not, and a local parser answers (development and tests). `disabled`: it is not, in production; searches use the rule-based fallback. */
             mode: components["schemas"]["AiMode"];
             /**
              * @description Requests waiting in the queue right now.
@@ -722,10 +738,10 @@ export interface components {
             queued: number;
         };
         /**
-         * @description `fake`: AI_API_URL is not set and a local parser answers.
+         * @description `live`: the AI endpoint is configured. `fake`: it is not, and a local parser answers (development and tests). `disabled`: it is not, in production; searches use the rule-based fallback.
          * @enum {string}
          */
-        AiMode: "live" | "fake";
+        AiMode: "live" | "fake" | "disabled";
         /**
          * @description Why the fallback was used; null when `source` is `ai`.
          * @enum {string}

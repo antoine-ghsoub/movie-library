@@ -181,11 +181,13 @@ export class DatabaseSizeDto {
 
 export class AiCountersDto {
   @ApiProperty({
-    enum: ['live', 'fake'],
+    enum: ['live', 'fake', 'disabled'],
     enumName: 'AiMode',
-    description: '`fake`: AI_API_URL is not set and a local parser answers.',
+    description:
+      '`live`: the AI endpoint is configured. `fake`: it is not, and a local parser answers ' +
+      '(development and tests). `disabled`: it is not, in production; searches use the rule-based fallback.',
   })
-  mode!: 'live' | 'fake';
+  mode!: 'live' | 'fake' | 'disabled';
 
   @ApiProperty({ description: 'Calls sent to the AI endpoint since start.', example: 12 })
   calls!: number;
@@ -198,6 +200,29 @@ export class AiCountersDto {
 
   @ApiProperty({ description: 'Requests waiting in the queue right now.', example: 0 })
   queued!: number;
+
+  @ApiProperty({
+    description: 'Answers produced by the rule-based fallback instead of the AI.',
+    example: 2,
+  })
+  fallbacks!: number;
+
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the AI endpoint was last called; null if never.',
+    example: '2026-01-01T12:00:00.000Z',
+  })
+  lastCallAt!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'How long the last AI call took, in milliseconds; null if never.',
+    example: 9800,
+  })
+  lastDurationMs!: number | null;
 }
 
 /** From perf_hooks.monitorEventLoopDelay, over the whole uptime. */
