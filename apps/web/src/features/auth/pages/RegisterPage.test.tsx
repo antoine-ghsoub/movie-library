@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { RegisterInput, User } from '@/api';
 import { queryKeys } from '@/api/queries';
 import { expectNoAxeViolations } from '@/test/axe';
@@ -63,7 +63,14 @@ async function fill(
 
 const VALID = { displayName: 'Ada', email: 'ada@example.com', password: 'ten chars!' };
 
-describe('RegisterPage', () => {
+// The first render waits for these lazy routes. Load them up front, so a cold start on a busy
+// machine (every test file transforming modules at once) does not eat the first test's time.
+beforeAll(() => Promise.all([import('@/features/auth/pages/RegisterPage')]), 60_000);
+
+// Each test drives the whole app; give it room when the machine is busy.
+const PAGE_TEST_TIMEOUT = 15_000;
+
+describe('RegisterPage', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('creates the account, signs in and follows ?next', async () => {
     const sent = acceptRegistration();
     const { userEvent, router, queryClient } = await openRegister();

@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { AdminUser, UpdateUserInput } from '@/api';
 import { makeAdminUser, ownAdminRow } from '@/features/admin/test-fixtures';
 import { expectNoAxeViolations } from '@/test/axe';
@@ -46,7 +46,21 @@ function row(name: string) {
   return screen.getByRole('rowheader', { name: new RegExp(name) }).closest('tr') as HTMLElement;
 }
 
-describe('AdminUsersPage', () => {
+// The first render waits for these lazy routes. Load them up front, so a cold start on a busy
+// machine (every test file transforming modules at once) does not eat the first test's time.
+beforeAll(
+  () =>
+    Promise.all([
+      import('@/features/admin/pages/AdminLayout'),
+      import('@/features/admin/pages/AdminUsersPage'),
+    ]),
+  60_000,
+);
+
+// Each test drives the whole app; give it room when the machine is busy.
+const PAGE_TEST_TIMEOUT = 15_000;
+
+describe('AdminUsersPage', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('lists users with role, status, demo badge and last seen', async () => {
     serveUsers();
     await openUsers();

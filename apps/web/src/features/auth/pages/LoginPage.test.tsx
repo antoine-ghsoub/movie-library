@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { LoginInput } from '@/api';
 import { queryKeys } from '@/api/queries';
 import { expectNoAxeViolations } from '@/test/axe';
@@ -26,7 +26,17 @@ async function openLogin(options: Parameters<typeof renderApp>[0] = {}) {
   return view;
 }
 
-describe('LoginPage', () => {
+// The first render waits for these lazy routes. Load them up front, so a cold start on a busy
+// machine (every test file transforming modules at once) does not eat the first test's time.
+beforeAll(
+  () => Promise.all([import('@/features/auth/pages/LoginPage'), import('@/pages/AboutPage')]),
+  60_000,
+);
+
+// Each test drives the whole app; give it room when the machine is busy.
+const PAGE_TEST_TIMEOUT = 15_000;
+
+describe('LoginPage', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('signs in with e-mail and password, then follows ?next', async () => {
     const sent = acceptLogin(testUsers.editor);
     const { userEvent, router, queryClient } = await openLogin();

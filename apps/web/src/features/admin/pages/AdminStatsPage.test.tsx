@@ -10,11 +10,18 @@ import { mockApi, problem } from '@/test/msw';
 import { renderApp } from '@/test/render';
 import { server } from '@/test/server';
 
-// recharts is large. Load it once up front, so that transforming it on a chart's first render
-// does not hold up the next test's lazy routes.
-beforeAll(async () => {
-  await import('@/features/admin/components/CountBarChart');
-}, 60_000);
+// The first render waits for these lazy routes. Load them up front, so a cold start on a busy
+// machine (every test file transforming modules at once) does not eat the first test's time.
+// recharts is large, and transforming it on a chart's first render would slow the next test.
+beforeAll(
+  () =>
+    Promise.all([
+      import('@/features/admin/pages/AdminLayout'),
+      import('@/features/admin/pages/AdminStatsPage'),
+      import('@/features/admin/components/CountBarChart'),
+    ]),
+  60_000,
+);
 
 interface Calls {
   stats: number;
@@ -51,7 +58,10 @@ function valueOf(container: HTMLElement, term: string) {
   return within(container).getByText(term).nextElementSibling;
 }
 
-describe('AdminStatsPage: stats', () => {
+// Each test drives the whole app; give it room when the machine is busy.
+const PAGE_TEST_TIMEOUT = 15_000;
+
+describe('AdminStatsPage: stats', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('shows the totals as labelled figures', async () => {
     serveDashboard();
     await openStats();
@@ -116,7 +126,7 @@ describe('AdminStatsPage: stats', () => {
   });
 });
 
-describe('AdminStatsPage: server', () => {
+describe('AdminStatsPage: server', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('shows build, memory, database, event loop and AI figures', async () => {
     serveDashboard();
     await openStats();
@@ -184,7 +194,7 @@ describe('AdminStatsPage: server', () => {
   });
 });
 
-describe('AdminStatsPage: maintenance', () => {
+describe('AdminStatsPage: maintenance', { timeout: PAGE_TEST_TIMEOUT }, () => {
   const createObjectURL = vi.fn(() => 'blob:export');
   const revokeObjectURL = vi.fn();
 

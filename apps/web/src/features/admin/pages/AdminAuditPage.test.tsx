@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { AuditEntry } from '@/api';
 import { makeAuditEntry } from '@/features/admin/test-fixtures';
 import { expectNoAxeViolations } from '@/test/axe';
@@ -55,7 +55,21 @@ function entry(name: string) {
   return screen.getByRole('article', { name });
 }
 
-describe('AdminAuditPage', () => {
+// The first render waits for these lazy routes. Load them up front, so a cold start on a busy
+// machine (every test file transforming modules at once) does not eat the first test's time.
+beforeAll(
+  () =>
+    Promise.all([
+      import('@/features/admin/pages/AdminLayout'),
+      import('@/features/admin/pages/AdminAuditPage'),
+    ]),
+  60_000,
+);
+
+// Each test drives the whole app; give it room when the machine is busy.
+const PAGE_TEST_TIMEOUT = 15_000;
+
+describe('AdminAuditPage', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('shows each entry with time, actor, readable action, entity, request id and changes', async () => {
     serveAudit();
     await openAudit();

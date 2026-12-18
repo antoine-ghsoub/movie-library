@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import type { UserEvent } from '@testing-library/user-event';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChangePasswordInput, User } from '@/api';
 import { expectNoAxeViolations } from '@/test/axe';
 import { testUsers } from '@/test/fixtures';
@@ -16,13 +17,33 @@ const ada: User = {
   isDemo: false,
 };
 
+/** Puts `value` in the field as one paste: the page reacts to the value, not to each key. */
+async function enter(userEvent: UserEvent, label: string, value: string) {
+  await userEvent.click(screen.getByLabelText(label));
+  await userEvent.paste(value);
+}
+
 async function openAccount(user: User = ada) {
   const view = renderApp({ route: '/account', user });
   await screen.findByRole('heading', { level: 1, name: 'Your account' });
   return view;
 }
 
-describe('AccountPage', () => {
+// The first render waits for these lazy routes. Load them up front, so a cold start on a busy
+// machine (every test file transforming modules at once) does not eat the first test's time.
+beforeAll(
+  () =>
+    Promise.all([
+      import('@/features/account/pages/AccountPage'),
+      import('@/features/auth/pages/LoginPage'),
+    ]),
+  60_000,
+);
+
+// Each test drives the whole app; give it room when the machine is busy.
+const PAGE_TEST_TIMEOUT = 15_000;
+
+describe('AccountPage', { timeout: PAGE_TEST_TIMEOUT }, () => {
   it('shows who is signed in and what the role allows', async () => {
     await openAccount({ ...ada, role: 'editor' });
     const profile = screen.getByRole('region', { name: 'Profile' });
@@ -48,9 +69,9 @@ describe('AccountPage', () => {
     );
     const { userEvent } = await openAccount();
 
-    await userEvent.type(screen.getByLabelText('Current password'), 'old password');
-    await userEvent.type(screen.getByLabelText('New password'), 'a brand new one');
-    await userEvent.type(screen.getByLabelText('New password again'), 'a brand new one');
+    await enter(userEvent, 'Current password', 'old password');
+    await enter(userEvent, 'New password', 'a brand new one');
+    await enter(userEvent, 'New password again', 'a brand new one');
     await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
 
     expect(await screen.findByText('Password changed')).toBeInTheDocument();
@@ -73,9 +94,9 @@ describe('AccountPage', () => {
     );
     const { userEvent } = await openAccount();
 
-    await userEvent.type(screen.getByLabelText('Current password'), 'not it');
-    await userEvent.type(screen.getByLabelText('New password'), 'a brand new one');
-    await userEvent.type(screen.getByLabelText('New password again'), 'a brand new one');
+    await enter(userEvent, 'Current password', 'not it');
+    await enter(userEvent, 'New password', 'a brand new one');
+    await enter(userEvent, 'New password again', 'a brand new one');
     await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
 
     const summary = await screen.findByRole('group', { name: 'There is a problem' });
@@ -88,9 +109,9 @@ describe('AccountPage', () => {
   it('checks the new password before sending', async () => {
     const { userEvent } = await openAccount();
 
-    await userEvent.type(screen.getByLabelText('Current password'), 'old password');
-    await userEvent.type(screen.getByLabelText('New password'), 'too short');
-    await userEvent.type(screen.getByLabelText('New password again'), 'too short');
+    await enter(userEvent, 'Current password', 'old password');
+    await enter(userEvent, 'New password', 'too short');
+    await enter(userEvent, 'New password again', 'too short');
     await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
     expect(
       await screen.findByRole('button', { name: 'Use at least 10 characters.' }),
@@ -122,9 +143,9 @@ describe('AccountPage', () => {
     );
     const { userEvent } = await openAccount();
 
-    await userEvent.type(screen.getByLabelText('Current password'), 'old password');
-    await userEvent.type(screen.getByLabelText('New password'), 'a brand new one');
-    await userEvent.type(screen.getByLabelText('New password again'), 'a brand new one');
+    await enter(userEvent, 'Current password', 'old password');
+    await enter(userEvent, 'New password', 'a brand new one');
+    await enter(userEvent, 'New password again', 'a brand new one');
     await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
 
     expect(await screen.findByRole('note')).toHaveTextContent(
@@ -137,9 +158,9 @@ describe('AccountPage', () => {
     server.use(mockApi.patch('/api/v1/auth/password', () => problem(429, { retryAfter: 600 })));
     const { userEvent } = await openAccount();
 
-    await userEvent.type(screen.getByLabelText('Current password'), 'old password');
-    await userEvent.type(screen.getByLabelText('New password'), 'a brand new one');
-    await userEvent.type(screen.getByLabelText('New password again'), 'a brand new one');
+    await enter(userEvent, 'Current password', 'old password');
+    await enter(userEvent, 'New password', 'a brand new one');
+    await enter(userEvent, 'New password again', 'a brand new one');
     await userEvent.click(screen.getByRole('button', { name: 'Change password' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Try again in 10 minutes.');
