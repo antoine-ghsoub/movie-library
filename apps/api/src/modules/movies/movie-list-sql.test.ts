@@ -40,8 +40,8 @@ describe('buildFilterConditions', () => {
       'year <= ?',
       'runtime_minutes >= ?',
       'runtime_minutes <= ?',
-      'rating_count > 0',
-      'rating_avg >= ?',
+      // The displayed one-decimal rating, as roundRatingAvg computes it.
+      'rating_count > 0 AND CAST(m.rating_avg * 10 + 0.5 AS INTEGER) / 10.0 >= ?',
       'language = ? COLLATE NOCASE',
       'id IN (SELECT mc.movie_id FROM movie_credits mc WHERE mc.person_id = ?)',
     ]);

@@ -93,7 +93,7 @@ export class MovieReadService {
       posterUrl: this.config.posters === 'generated' ? null : row.posterUrl,
       genres: data.genres.get(row.id) ?? [],
       directors: data.directors.get(row.id) ?? [],
-      // The stored mean keeps full precision for sorting and filtering; responses show one decimal.
+      // The stored mean keeps full precision for sorting; responses (and minRating) use one decimal.
       ratingAvg: roundRatingAvg(row.ratingAvg),
       ratingCount: row.ratingCount,
       inWatchlist: data.watchlisted ? data.watchlisted.has(row.id) : null,

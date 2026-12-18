@@ -74,6 +74,15 @@ const CARD_COLUMNS = [
   'm.rating_count AS ratingCount',
 ].join(', ');
 
+/**
+ * The rating every response shows, roundRatingAvg(rating_avg) = Math.round(avg * 10) / 10, in
+ * SQL: for a positive x, CAST(x + 0.5 AS INTEGER) is Math.round(x), and both sides compute in
+ * IEEE doubles. `minRating` compares this, so a film shown as 7 is kept by minRating=7 (its mean
+ * may be 6.96); sorting keeps the full-precision column. SQLite's round() is not used: it rounds
+ * the exact binary value of the mean, so 179 / 20 = 8.95 becomes 8.9 where responses show 9.
+ */
+const DISPLAYED_RATING = 'CAST(m.rating_avg * 10 + 0.5 AS INTEGER) / 10.0';
+
 function placeholders(count: number): string {
   return Array.from({ length: count }, () => '?').join(', ');
 }
@@ -132,7 +141,7 @@ export function buildFilterConditions(filters: MovieListFilters): SqlQuery {
   }
   if (filters.minRating !== undefined) {
     // Unrated movies store rating_avg = 0; a rating filter means "rated, and at least this".
-    add('m.rating_count > 0 AND m.rating_avg >= ?', filters.minRating);
+    add(`m.rating_count > 0 AND ${DISPLAYED_RATING} >= ?`, filters.minRating);
   }
   if (filters.language !== undefined) {
     add('m.language = ? COLLATE NOCASE', filters.language);

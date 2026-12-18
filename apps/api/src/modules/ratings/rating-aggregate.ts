@@ -9,7 +9,8 @@ export interface RatingAggregate {
  * Rounds a stored average for API responses: 7.666… becomes 7.7.
  *
  * The database keeps the full-precision mean (as the `createRating` test factory does), so that
- * sorting by rating and the `minRating` filter compare exact values; only the output is rounded.
+ * sorting by rating compares exact values. The `minRating` filter compares this rounded value,
+ * computed the same way in SQL (DISPLAYED_RATING in movies/movie-list-sql.ts): change both together.
  */
 export function roundRatingAvg(average: number): number {
   return Math.round(average * 10) / 10;
