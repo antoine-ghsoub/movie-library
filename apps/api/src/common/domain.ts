@@ -50,3 +50,6 @@ export const MIN_MOVIE_YEAR = 1888;
 export function maxMovieYear(now: Date = new Date()): number {
   return now.getUTCFullYear() + 5;
 }
+
+/** Key in the app_meta table recording which seed snapshot has been applied. */
+export const SEED_VERSION_KEY = 'seed.version';

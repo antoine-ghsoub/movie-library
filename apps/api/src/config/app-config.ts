@@ -29,12 +29,16 @@ const envSchema = z
     AI_API_URL: z.url({ protocol: /^https?$/ }).optional(),
     AI_API_KEY: z.string().min(1).optional(),
     ADMIN_PASSWORD: z.string().min(12).max(128).optional(),
+    // Local review only: lets GET /meta show the admin password next to the other demo accounts.
+    ADMIN_PASSWORD_PUBLIC: booleanFlag(false),
     REGISTRATION_ENABLED: booleanFlag(true),
     POSTERS: z.enum(['remote', 'generated']).default('remote'),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
     RATE_LIMIT_DISABLED: booleanFlag(false),
+    // Tests switch this off and create their own rows through factories.
+    SEED_ON_START: booleanFlag(true),
     APP_VERSION: z.string().min(1).default('0.0.0-dev'),
     GIT_SHA: z.string().min(1).default('unknown'),
     BUILD_TIME: z.string().min(1).optional(),
@@ -68,11 +72,15 @@ export interface AppConfig {
   /** Null means the fake AI adapter is used. */
   ai: { url: string; apiKey: string } | null;
   adminPassword: string | null;
+  /** True only where the admin password is deliberately public (local compose file). */
+  adminPasswordPublic: boolean;
   registrationEnabled: boolean;
   posters: PosterMode;
   logLevel: LogLevel;
   /** Switches the HTTP rate limiter off. For load tests only. */
   rateLimitDisabled: boolean;
+  /** Seed the movie snapshot and demo accounts when the app starts. */
+  seedOnStart: boolean;
   version: string;
   gitSha: string;
   buildTime: string | null;
@@ -111,10 +119,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         ? { url: values.AI_API_URL, apiKey: values.AI_API_KEY }
         : null,
     adminPassword: values.ADMIN_PASSWORD ?? null,
+    adminPasswordPublic: values.ADMIN_PASSWORD_PUBLIC,
     registrationEnabled: values.REGISTRATION_ENABLED,
     posters: values.POSTERS,
     logLevel: values.LOG_LEVEL,
     rateLimitDisabled: values.RATE_LIMIT_DISABLED,
+    seedOnStart: values.SEED_ON_START,
     version: values.APP_VERSION,
     gitSha: values.GIT_SHA,
     buildTime: values.BUILD_TIME ?? null,

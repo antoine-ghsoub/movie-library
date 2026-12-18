@@ -46,8 +46,9 @@ export interface TestApp {
  * Boots the real AppModule with the production HTTP setup, without listening on a port.
  *
  * Each call gets its own temporary DATA_DIR with a real SQLite file, so WAL, migrations, triggers
- * and FTS5 behave exactly as in production, and test files never share data. The rate limiter is
- * off unless `env` turns it on, and passwords use the cheap TEST_HASH_OPTIONS.
+ * and FTS5 behave exactly as in production, and test files never share data. The rate limiter and
+ * the start-up seed are off unless `env` turns them on, and passwords use the cheap
+ * TEST_HASH_OPTIONS.
  */
 export async function createTestApp(options: TestAppOptions = {}): Promise<TestApp> {
   const dataDir = mkdtempSync(join(tmpdir(), 'movielib-test-'));
@@ -55,6 +56,7 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<TestA
     NODE_ENV: 'test',
     DATA_DIR: dataDir,
     RATE_LIMIT_DISABLED: 'true',
+    SEED_ON_START: 'false',
     ...options.env,
   });
 
