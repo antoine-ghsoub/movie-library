@@ -4,11 +4,15 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 
-# One run per branch or pull request: a new push cancels the run still going for the same ref.
+# Pull requests: a new push cancels the run still going for the same pull request.
+# main and tags: runs are never cancelled, because a run there may be publishing an image or a
+# release. Each of those runs gets a group of its own (its run id); the publish job has its own
+# queue below so that publishes still happen one at a time.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # The token gets no permissions by default; each job asks for what it needs.
 permissions: {}
@@ -184,3 +188,206 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down --volumes --remove-orphans
+
+  # Pushes the image to GitHub Container Registry, then proves the published image works for
+  # someone with no credentials at all: it logs out, pulls the digest anonymously and runs the
+  # same checks against it. Only for main and v* tags, and only after every other job passed.
+  publish:
+    name: Publish image
+    if: github.event_name == 'push'
+    needs: [static, test-api, test-web, container]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # One publish at a time per ref, in order, so `edge` always ends on the newest commit of
+    # main. If a newer commit's publish is queued while an older one waits, GitHub drops the
+    # older waiting one (it never started, so nothing is half-published) and the newer runs.
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+      id-token: write # sign the provenance attestation (Sigstore)
+      attestations: write # store the attestation with the repository
+    outputs:
+      image: ${{ steps.name.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # ghcr.io/<owner>/movie-library, owner taken from the repository (lowercase, as the
+      # registry requires), so a fork publishes to its own namespace.
+      - name: Image name
+        id: name
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/movie-library" >>"$GITHUB_OUTPUT"
+
+      - name: Image metadata
+        id: metadata
+        uses: ./.github/actions/image-metadata
+        with:
+          image: ${{ steps.name.outputs.image }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Same Dockerfile, context and build arguments as the container job, served from its cache.
+      # Attached to the pushed image: an SBOM and BuildKit build provenance (mode=max records the
+      # build arguments too; none of them is secret).
+      - name: Build and push (linux/amd64)
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.metadata.outputs.tags }}
+          build-args: ${{ steps.metadata.outputs.build-args }}
+          cache-from: type=gha,scope=movielib
+          provenance: mode=max
+          sbom: true
+
+      # Signed SLSA build provenance (Sigstore), stored with the repository and pushed next to the
+      # image, verifiable by anyone:
+      #   gh attestation verify oci://<image>@<digest> --repo <owner>/<repo>
+      # No artifact storage record: GitHub creates those only for organisation-owned
+      # repositories, and they would need one more permission (artifact-metadata: write).
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ steps.name.outputs.image }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+
+      # Written before the checks below, so the digest is on the run page even if they fail.
+      - name: Job summary
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.metadata.outputs.tags }}
+        run: |
+          {
+            echo '## Published image'
+            echo
+            echo "Digest: \`$IMAGE@$DIGEST\`"
+            echo
+            echo 'Tags:'
+            echo "$TAGS" | sed 's/^/- `/; s/$/`/'
+            echo
+            echo 'Run it on the server (set `AI_API_URL`, `AI_API_KEY` and `ADMIN_PASSWORD` in the shell first):'
+            echo
+            echo '```sh'
+            scripts/run-command.sh "$IMAGE@$DIGEST"
+            echo '```'
+            echo
+            echo "Verify its provenance: \`gh attestation verify oci://$IMAGE@$DIGEST --repo $GITHUB_REPOSITORY\`"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Log out of the registry
+        run: docker logout ghcr.io
+
+      # An empty Docker config guarantees no credential is used, as on the server. A new GHCR
+      # package is private, so the first publish fails here until the owner makes it public.
+      - name: Pull the published digest anonymously
+        env:
+          REF: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+          OWNER_KIND: ${{ github.event.repository.owner.type == 'Organization' && 'orgs' || 'users' }}
+        run: |
+          if ! DOCKER_CONFIG="$(mktemp -d)" docker pull "$REF"; then
+            settings="$GITHUB_SERVER_URL/$OWNER_KIND/$GITHUB_REPOSITORY_OWNER/packages/container/movie-library/settings"
+            echo "::error title=Image is not publicly pullable::Anonymous pull of $REF failed. If the package is still private (the default for a new GHCR package), open $settings, choose Change visibility > Public under Danger Zone, then re-run this job."
+            exit 1
+          fi
+
+      - name: Start the published image under the production limits
+        env:
+          IMAGE: ${{ steps.name.outputs.image }}@${{ steps.build.outputs.digest }}
+        run: docker compose up --detach --no-build --pull never
+
+      - name: Container checks (published image)
+        run: scripts/container-checks.sh movielib
+
+      - name: Smoke test (published image)
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: scripts/smoke.sh http://localhost:4100
+
+      - name: Collect container diagnostics
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/diagnostics"
+          docker compose ps --all >"$RUNNER_TEMP/diagnostics/ps.txt" 2>&1 || true
+          docker compose logs --no-color --timestamps >"$RUNNER_TEMP/diagnostics/container.log" 2>&1 || true
+          docker inspect movielib >"$RUNNER_TEMP/diagnostics/inspect.json" 2>&1 || true
+
+      - name: Upload container diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: published-container-diagnostics
+          path: ${{ runner.temp }}/diagnostics
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Tear down
+        if: always()
+        run: docker compose down --volumes --remove-orphans
+
+  # A GitHub Release for every v* tag: the exact run command with the digest filled in, and the
+  # previous release's digest for rollback (.github/scripts/release-notes.sh is the template).
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/checkout@v7
+
+      # The most recent earlier stable release, and the digest recorded in its notes (the
+      # marker the template writes), i.e. the image the server ran before this one.
+      - name: Find the previous release
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          tag=$(gh release list --exclude-drafts --exclude-pre-releases --limit 50 \
+            --json tagName --jq '.[].tagName' | grep -vxF "$TAG" | head -n 1 || true)
+          digest=""
+          if [ -n "$tag" ]; then
+            digest=$(gh release view "$tag" --json body --jq .body |
+              sed -n 's/.*<!-- image-digest: \(sha256:[0-9a-f]\{64\}\) -->.*/\1/p' | head -n 1)
+          fi
+          echo "Previous release: ${tag:-none} ${digest}"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          echo "digest=$digest" >>"$GITHUB_OUTPUT"
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ github.ref_name }}
+          IMAGE: ${{ needs.publish.outputs.image }}
+          DIGEST: ${{ needs.publish.outputs.digest }}
+          GIT_SHA: ${{ github.sha }}
+          PREVIOUS_TAG: ${{ steps.previous.outputs.tag }}
+          PREVIOUS_DIGEST: ${{ steps.previous.outputs.digest }}
+        run: |
+          .github/scripts/release-notes.sh >"$RUNNER_TEMP/release-notes.md"
+          prerelease=()
+          if [[ "$TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          # Re-running the workflow for the same tag updates the notes instead of failing.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" "${prerelease[@]}"
+          fi
