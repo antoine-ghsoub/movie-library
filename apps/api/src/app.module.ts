@@ -21,6 +21,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module.js';
 import { SearchModule } from './modules/search/search.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { WatchlistModule } from './modules/watchlist/watchlist.module.js';
+import { SeedModule } from './seed/seed.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { WatchlistModule } from './modules/watchlist/watchlist.module.js';
     ConfigModule,
     DbModule,
     CommonModule,
+    SeedModule,
     // Features.
     HealthModule,
     MetaModule,
