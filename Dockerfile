@@ -172,9 +172,10 @@ ARG SOURCE_URL=""
 ENV APP_VERSION=${APP_VERSION} \
     GIT_SHA=${GIT_SHA} \
     BUILD_TIME=${BUILD_TIME}
-# OCI labels: shown by `docker inspect` and on the GitHub package page. The licenses label is
-# added once the repository has a licence.
+# OCI labels: shown by `docker inspect` and on the GitHub package page. The licence covers the
+# code; the film data and poster links keep their own terms (see the README).
 LABEL org.opencontainers.image.title="movie-library" \
+      org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.description="Movie library: NestJS API and React app in one container, SQLite data in /data." \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${GIT_SHA}" \

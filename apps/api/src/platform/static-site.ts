@@ -152,7 +152,9 @@ async function sendStatic(
 
   response.sendFile(
     chosen ? filePath + chosen.suffix : filePath,
-    { cacheControl: false },
+    // `dotfiles` also looks at the folders the app itself is installed in, so a checkout under a
+    // dot-folder answered 404 for every page. Hidden files in the request path are refused above.
+    { cacheControl: false, dotfiles: 'allow' },
     (error) => {
       // Nothing to do once sent, or when the client went away.
       if (!error || response.headersSent || (error as SendError).code === 'ECONNABORTED') {

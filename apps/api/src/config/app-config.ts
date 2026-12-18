@@ -127,6 +127,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     seedOnStart: values.SEED_ON_START,
     version: values.APP_VERSION,
     gitSha: values.GIT_SHA,
-    buildTime: values.BUILD_TIME ?? null,
+    // Local image builds pass the placeholder "unknown"; report that as no build time.
+    buildTime: values.BUILD_TIME && values.BUILD_TIME !== 'unknown' ? values.BUILD_TIME : null,
   };
 }
