@@ -314,6 +314,7 @@ CC0, Wikipedia text is CC BY-SA 4.0, and each poster image carries its own terms
 | [docs/adr/](docs/adr/README.md)              | One short record per major decision                                         |
 | [docs/runbook.md](docs/runbook.md)           | Running, upgrading, backing up and troubleshooting the container            |
 | [docs/api.md](docs/api.md)                   | API guide                                                                   |
+| [docs/checklist.md](docs/checklist.md)       | Every brief item, where it is met and how to see it                         |
 | [CONTRIBUTING.md](CONTRIBUTING.md)           | Workflow, conventions, adding endpoints and migrations                      |
 
 ## License
