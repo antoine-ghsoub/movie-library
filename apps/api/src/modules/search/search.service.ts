@@ -211,7 +211,15 @@ export class SearchService implements OnModuleDestroy {
     } catch (error) {
       if (error instanceof QueueRejectedError) {
         // `closed` means the application is shutting down.
-        return { ok: false, notice: error.reason === 'closed' ? 'ai_unavailable' : 'ai_busy' };
+        if (error.reason === 'closed') {
+          return { ok: false, notice: 'ai_unavailable' };
+        }
+        // Full, or too slow: within one wait bound the calls ahead of it are done or given up.
+        return {
+          ok: false,
+          notice: 'ai_busy',
+          retryAfterSeconds: toSeconds(QUEUE_OPTIONS.maxWaitMs),
+        };
       }
       throw error;
     }
