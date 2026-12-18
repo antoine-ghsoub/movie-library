@@ -72,17 +72,17 @@ describe('FakeAiClient', () => {
     setTimeout(() => controller.abort(), 100);
 
     await expect(ask('#slow westerns', controller.signal)).rejects.toMatchObject({
-      kind: 'timeout',
+      kind: 'unavailable',
     });
   });
 
-  it('reports an abort as a timeout', async () => {
+  it('reports an abort (shutdown) as unavailable, as HttpAiClient does', async () => {
     const slow = new FakeAiClient(() => context, { delayMs: 10_000 });
     const controller = new AbortController();
 
     const pending = slow.structured(buildAiRequest('anything', context), controller.signal);
     controller.abort();
 
-    await expect(pending).rejects.toMatchObject({ kind: 'timeout' });
+    await expect(pending).rejects.toMatchObject({ kind: 'unavailable' });
   });
 });

@@ -177,14 +177,17 @@ describe('HttpAiClient against a stub of /api/structured', () => {
     expect(Date.now() - startedAt).toBeLessThan(5000);
   });
 
-  it("reports the caller's abort (shutdown) as a timeout", async () => {
+  it("reports the caller's abort (shutdown) as unavailable, not as a timeout", async () => {
     stub.reply(() => 'hang');
     const controller = new AbortController();
 
     const pending = client.structured(REQUEST, controller.signal);
     setTimeout(() => controller.abort(), 20);
 
-    expect((await failure(pending)).kind).toBe('timeout');
+    expect((await failure(pending)).kind).toBe('unavailable');
+    expect(logs.lines).toEqual([
+      expect.stringMatching(/^warn AI call failed: kind=unavailable status=- durationMs=\d+ /),
+    ]);
   });
 
   it('maps a refused connection to unavailable, without the address in the error', async () => {

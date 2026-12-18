@@ -79,7 +79,7 @@ export class FakeAiClient implements AiClient {
       await sleep(delayMs, undefined, { signal });
     } catch {
       // Aborted (the application is shutting down), as HttpAiClient reports it.
-      throw new AiError('timeout');
+      throw new AiError('unavailable');
     }
 
     const failure = Object.entries(FAKE_FAILURE_TOKENS).find(([token]) => tokens.has(token))?.[1];

@@ -16,7 +16,7 @@ const QUEUE_WAIT_SECONDS = 10;
 const hangingClient: AiClient = {
   structured: (_request, signal) =>
     new Promise((_resolve, reject) => {
-      signal?.addEventListener('abort', () => reject(new AiError('timeout')));
+      signal?.addEventListener('abort', () => reject(new AiError('unavailable')));
     }),
 };
 

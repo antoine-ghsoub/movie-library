@@ -85,7 +85,7 @@ export class HttpAiClient implements AiClient {
       this.logger.log(`AI call succeeded: status=200 durationMs=${elapsed()}`);
       return result;
     } catch (error) {
-      const failure = toAiError(error, status);
+      const failure = toAiError(error, status, signal?.aborted === true);
       this.logger.warn(
         `AI call failed: kind=${failure.kind} status=${status ?? '-'} durationMs=${elapsed()}`,
       );
@@ -134,13 +134,17 @@ function parseEnvelope(text: string, measuredMs: number): AiStructuredResponse {
 }
 
 /**
- * Maps anything thrown during the exchange to an AiError. Aborts (our timeout, or the caller's
- * signal on shutdown) are timeouts; any other fetch failure (refused, reset, DNS) is
- * `unavailable`. The original error is dropped on purpose: its message can contain the address.
+ * Maps anything thrown during the exchange to an AiError. An abort by the caller (the search
+ * queue closing on shutdown) is `unavailable`: the endpoint was not too slow, we stopped waiting.
+ * Our own timeout is `timeout`; any other fetch failure (refused, reset, DNS) is `unavailable`.
+ * The original error is dropped on purpose: its message can contain the address.
  */
-function toAiError(error: unknown, status: number | undefined): AiError {
+function toAiError(error: unknown, status: number | undefined, abortedByCaller: boolean): AiError {
   if (error instanceof AiError) {
     return error;
+  }
+  if (abortedByCaller) {
+    return new AiError('unavailable', { status });
   }
   // Aborted fetches reject with a DOMException; checking the name works for every realm.
   const name = (error as { name?: unknown } | null)?.name;
