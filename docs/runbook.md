@@ -62,8 +62,10 @@ What the flags do:
 | `--stop-timeout 15`                                    | `docker stop` waits 15 s for the graceful shutdown before it kills the process          |
 
 `docker compose up --build` from a checkout runs the same image with the same limits
-(`compose.yaml` mirrors this command). Use it for a local trial, not on the server: it sets a
-known, local-only admin password and shows it on the login page.
+(`compose.yaml` mirrors this command). Use it for a local trial, not on the server. Without
+`ADMIN_PASSWORD` in the shell, compose gives the admin a known, local-only password and the login
+page offers it as a one-click sign-in. With `ADMIN_PASSWORD` exported, compose uses that password
+and never shows it, unless `ADMIN_PASSWORD_PUBLIC=true` is also set. CI checks both cases.
 
 ## Environment variables
 
@@ -86,8 +88,9 @@ The variables an operator may want:
 The run command passes only the first three. To set another one, add it to the command, for
 example `-e REGISTRATION_ENABLED=false` before `IMAGE_REF`.
 
-Never set `ADMIN_PASSWORD_PUBLIC` on a public server: it makes `GET /api/v1/meta` and the login
-page show the admin password. It exists for the local compose file only. The image itself sets
+Never set `ADMIN_PASSWORD_PUBLIC=true` on a public server: it makes `GET /api/v1/meta` and the
+login page show the admin password. It exists for local compose runs only, and the run command
+never sets it. The image itself sets
 `NODE_ENV`, `HOST`, `PORT`, `DATA_DIR`, `WEB_DIST` and `NODE_OPTIONS`; do not override them. The
 [README](../README.md) lists every variable.
 
@@ -110,8 +113,8 @@ Parsing rules:
 Nothing else is written there: there are no uploads. `app.db` was about 2.5 MB after the first
 seed (measured on a development machine). After a checkpoint the WAL is truncated back to 16 MB if
 it grew larger (`journal_size_limit`). Growth is bounded by design: at most 1,000 accounts, the
-newest 5,000 audit entries, reviews of at most 4,000 characters, expired sessions deleted every
-hour.
+newest 5,000 audit entries, reviews of at most 4,000 characters, at most 50 sessions per account
+and expired sessions deleted every hour.
 
 The directory is owned by user 10001 with mode 0700. Docker copies that owner into a new, empty
 named volume the first time it is mounted.
@@ -193,17 +196,18 @@ A client or proxy may send its own `X-Request-Id`. It is kept when it is 1 to 12
 
 Lines worth knowing:
 
-| Message (start of `msg`)                                         | Level | Meaning                                                     |
-| ---------------------------------------------------------------- | ----- | ----------------------------------------------------------- |
-| `Seeded snapshot ...: 500 movies, ...`                           | info  | First start: the catalog was loaded                         |
-| `Seed snapshot ... already applied (N ms)`                       | info  | Any later start                                             |
-| `ADMIN_PASSWORD is not set, so admin@demo.local was created ...` | warn  | The one-time generated admin password                       |
-| `ADMIN_PASSWORD changed: updated admin@demo.local ...`           | info  | A new `ADMIN_PASSWORD` was applied                          |
-| `Listening on http://0.0.0.0:4100`                               | info  | Ready to accept requests; carries `version`, `gitSha`, `ai` |
-| `Shutting down`                                                  | info  | SIGTERM or SIGINT received                                  |
-| `AI call failed: kind=... status=... durationMs=...`             | warn  | One failed AI call                                          |
-| `The AI endpoint rejected the API key; ...`                      | error | `AI_API_KEY` is wrong. Logged once per process              |
-| `Invalid environment variables: ...`                             | fatal | Bad configuration; the process exits                        |
+| Message (start of `msg`)                                         | Level | Meaning                                                                                          |
+| ---------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------ |
+| `Seeded snapshot ...: 500 movies, ...`                           | info  | First start: the catalog was loaded                                                              |
+| `Seed snapshot ... already applied (N ms)`                       | info  | Any later start                                                                                  |
+| `ADMIN_PASSWORD is not set, so admin@demo.local was created ...` | warn  | The one-time generated admin password                                                            |
+| `ADMIN_PASSWORD changed: updated admin@demo.local ...`           | info  | A new `ADMIN_PASSWORD` was applied                                                               |
+| `Listening on http://0.0.0.0:4100`                               | info  | Ready to accept requests; carries `version`, `gitSha`, `ai`                                      |
+| `Shutting down`                                                  | info  | SIGTERM or SIGINT received                                                                       |
+| `AI call failed: kind=... status=... durationMs=...`             | warn  | One failed AI call                                                                               |
+| `The AI endpoint rejected the API key; ...`                      | error | `AI_API_KEY` is wrong. Logged once per process                                                   |
+| `CHECK constraint ... failed in request ...`                     | warn  | Input passed validation but broke a database rule; the client got a 400. A validation gap to fix |
+| `Invalid environment variables: ...`                             | fatal | Bad configuration; the process exits                                                             |
 
 ## First start
 
@@ -347,7 +351,8 @@ Without downtime, as an admin: `POST /api/v1/admin/reset-demo`. In one audited t
 deletes the catalog, all ratings, reviews and watchlists, every account that is not a demo
 account or an admin, and every session except the caller's, then seeds again. The demo accounts
 keep their passwords, admins and the caller are kept, and the audit log is kept (it records a
-`demo.reset` entry).
+`demo.reset` entry). After the commit the AI search's answer cache is cleared, because the
+reseeded people have new ids.
 
 ```sh
 read -rs ADMIN_PW
@@ -373,26 +378,33 @@ If `ADMIN_PASSWORD` is unset, this generates a new admin password (read it from 
 
 ## Resources
 
-The first three rows were measured in CI on ubuntu-24.04 under the production limits (1 CPU,
-512 MB, read-only root, non-root user); the data size on a development machine. The other rows
-are limits set by the image or the run command.
+Measured in CI on ubuntu-24.04 under the production limits (1 CPU, 512 MB, no swap, read-only
+root, non-root user). The data size on a development machine is noted as such. The other rows are
+limits set by the image or the run command.
 
-| Measure                                                | Value                                               | Limit or budget                          |
-| ------------------------------------------------------ | --------------------------------------------------- | ---------------------------------------- |
-| Image size, uncompressed                               | 303 MB                                              | CI fails above 450 MB                    |
-| Cold start, container start to first 200 from `/ready` | 2.0 s, seeding included                             | CI fails above 30 s                      |
-| Peak memory (cgroup `memory.peak`)                     | 95 MiB                                              | CI fails above 400 MiB; limit 512        |
-| Node heap                                              | capped at 256 MB                                    | `NODE_OPTIONS=--max-old-space-size=256`  |
-| Password hashing                                       | at most 2 concurrent argon2id hashes of 19 MiB each | a semaphore in the app                   |
-| Logs                                                   | at most 30 MB                                       | 3 files of 10 MB                         |
-| Processes and threads                                  | at most 128                                         | `--pids-limit 128`                       |
-| `/tmp`                                                 | at most 32 MB                                       | tmpfs, in memory                         |
-| Data                                                   | about 2.5 MB after the first seed                   | see [What is in /data](#what-is-in-data) |
+| Measure                                                | Value                                                                 | Limit or budget                          |
+| ------------------------------------------------------ | --------------------------------------------------------------------- | ---------------------------------------- |
+| Image size, uncompressed                               | 303 MB                                                                | CI fails above 450 MB                    |
+| Cold start, container start to first 200 from `/ready` | 2.0 s, seeding included                                               | CI fails above 30 s                      |
+| Peak memory (cgroup `memory.peak`)                     | 91 MiB after the first start, 122 MiB after the load test             | CI fails above 400 MiB; limit 512        |
+| Load test, 20 connections for 60 s                     | 585 requests a second; p50 17.6 ms, p95 120 ms, p99 181 ms; no errors | CI fails above p95 300 ms or p99 500 ms  |
+| Disk after the load test                               | 316 MB: image 303, data 3, logs 10                                    | CI fails above 2,000 MB                  |
+| Node heap                                              | capped at 256 MB                                                      | `NODE_OPTIONS=--max-old-space-size=256`  |
+| Password hashing                                       | 2 argon2id hashes of 19 MiB at once, at most 16 waiting, then 503     | a bounded semaphore in the app           |
+| Logs                                                   | at most 30 MB                                                         | 3 files of 10 MB                         |
+| Processes and threads                                  | at most 128                                                           | `--pids-limit 128`                       |
+| `/tmp`                                                 | at most 32 MB                                                         | tmpfs, in memory                         |
+| Data                                                   | about 2.5 MB after the first seed (development machine)               | see [What is in /data](#what-is-in-data) |
 
-The peak memory figure is measured right after the first start (seeding included), not under
-load: CI does not run a load test yet.
+The load test (`scripts/load.mjs`) sends a read-heavy mix: catalog pages and sorts, searches,
+filters, movie details, facets, the web app's static files, and about one request in ten signed
+in as the demo member. It acts as 1,024 clients through `X-Forwarded-For`, so CI runs that one
+job with `TRUST_PROXY=true` in a CI-only compose override; the rate limiter stays on. After it,
+CI checks memory, restarts and disk, then checks that data written before a restart, and before
+the container is replaced on the same volume, is still there and that the seed did not run again.
 
-Disk: plan for the image, one previous image kept for rollback, the data and 30 MB of logs.
+Disk: the server allows 2 GB in all. Besides the 316 MB above, plan for one previous image kept
+for rollback (about 303 MB) and logs up to 30 MB.
 
 ## Network
 
@@ -413,8 +425,29 @@ EXPECTED_SHA=<commit from the release notes> scripts/smoke.sh http://<server>:41
 ```
 
 `gitSha` in `/health` must be the released commit. `scripts/smoke.sh` needs bash, curl and node.
-It only sends GET requests, so it is safe against the live server. Today it checks `/health`
-(and the commit, when `EXPECTED_SHA` is set), `/ready` and `/docs`.
+It sends about 30 requests and prints one PASS or FAIL line per check:
+
+- `/health` (and the commit, when `EXPECTED_SHA` is set), `/ready`, `/docs` and the web app;
+- the security headers;
+- the catalog, a search, filters, and a 400 for an invalid query;
+- a sign-in as the demo member and the demo editor, whose passwords it reads from `GET /meta`;
+- a 401 for an anonymous caller and a 403 for the member on an admin route;
+- the demo editor creates a film and deletes it again.
+
+It is safe against the live server: at most one sign-in per account, and its only write is that
+film. The delete is the API's soft delete, so the film stays in the database as a deleted film
+that an admin could restore, and the audit log records both changes. To include the admin
+checks, export the admin password first; without it they are skipped:
+
+```sh
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD
+EXPECTED_SHA=<commit from the release notes> scripts/smoke.sh http://<server>:4100
+```
+
+The same test can run from GitHub, over the public internet: Actions > Verify deployment > Run
+workflow (`.github/workflows/verify-deploy.yml`). It takes the server's base URL from its
+`base_url` input or from the repository variable `DEPLOY_URL`, checks an optional
+`expected_sha`, and runs the admin checks only if the repository has an `ADMIN_PASSWORD` secret.
 
 The image's provenance can be checked by anyone:
 
@@ -422,27 +455,38 @@ The image's provenance can be checked by anyone:
 gh attestation verify oci://IMAGE_REF --repo <owner>/movie-library
 ```
 
+Two more scripts are for a throwaway container, never the live server:
+
+- `node scripts/load.mjs http://localhost:4100` sends 60 s of load at 20 connections. It needs
+  the target to run with `TRUST_PROXY=true`, which must never be set on the real server (any
+  client could then pick its own address and escape the rate limits). Without it the run stops at
+  the first 429.
+- `node scripts/persistence.mjs write STATE_FILE [BASE_URL]`, then a restart, then
+  `node scripts/persistence.mjs verify STATE_FILE [BASE_URL]`, checks that a film and a rating
+  survive. The data it writes stays.
+
 ## Troubleshooting
 
-| Symptom                                                            | Likely cause and what to do                                                                                                                                                                                                                                                                                                                                   |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Container `unhealthy`                                              | The probe's last outputs: `docker inspect --format '{{json .State.Health}}' movielib`. A line such as `unhealthy: GET http://127.0.0.1:4100/ready returned 503` means the app runs but is not ready (next rows); `unhealthy: GET http://127.0.0.1:4100/ready failed: fetch failed (ECONNREFUSED)` means it is not listening. Then read `docker logs movielib` |
-| `/ready` answers 503, `status: starting`, `seeded: false`          | The seed has not committed. Normal for the first seconds. If it stays, look for an error from `SeedService` in the log                                                                                                                                                                                                                                        |
-| `/ready` answers 503, `db: error`                                  | The database cannot be opened or read. Check that the volume is mounted at `/data` and owned by 10001, and that the disk is not full                                                                                                                                                                                                                          |
-| Container exits at once with `Invalid environment variables: NAME` | A value is invalid (a boolean other than true/false/1/0, a malformed URL, an `ADMIN_PASSWORD` under 12 characters, or only one of `AI_API_URL` and `AI_API_KEY`). Fix the named variable and run again                                                                                                                                                        |
-| `port is already allocated`                                        | Something else uses 4100, often an older container: `docker ps -a`. Remove it or publish another host port (`-p 8080:4100`)                                                                                                                                                                                                                                   |
-| `The container name "/movielib" is already in use`                 | The old container still exists: `docker rm movielib` (the volume stays)                                                                                                                                                                                                                                                                                       |
-| AI notice `ai_disabled`                                            | `AI_API_URL` and `AI_API_KEY` were not passed. `/ready` shows `ai: disabled`. Export both and recreate the container                                                                                                                                                                                                                                          |
-| AI notice `ai_unavailable`                                         | The endpoint was unreachable, answered 5xx, 404 or 400, or rejected the key (401/403). A rejected key is logged once at error level (`Check AI_API_KEY`). Each failed call logs `AI call failed: kind=... status=...`                                                                                                                                         |
-| AI notice `ai_timeout`                                             | No answer within 70 s, or the endpoint answered 504                                                                                                                                                                                                                                                                                                           |
-| AI notice `ai_busy`                                                | The app's own global quota (6 calls a minute, 250 a day) is spent, the endpoint answered 429 (the app then stops calling for its `Retry-After`, or 60 s), or more than 3 queries were waiting or one waited over 10 s. The answer carries `Retry-After`                                                                                                       |
-| AI notice `ai_invalid`                                             | The model's answer could not be used. Occasional ones are expected; many in a row suggest the endpoint changed its reply format                                                                                                                                                                                                                               |
-| AI counters                                                        | `GET /api/v1/admin/runtime` (admin) shows `ai.mode`, `calls`, `failures`, `cacheHits`, `queued`, `fallbacks`, `lastCallAt`, `lastDurationMs`                                                                                                                                                                                                                  |
-| 500 responses with a `requestId`, disk errors in the log           | Disk full or the volume is read-only. Check `docker system df` and free space on the host; remove unused images with `docker image prune`. Logs are already capped at 30 MB and the WAL at 16 MB after checkpoints. Find the error with `docker logs movielib \| grep <requestId>`                                                                            |
-| Forgotten admin password                                           | Export a new `ADMIN_PASSWORD` (12 to 128 characters), then `docker stop movielib && docker rm movielib` and run the command again. The start replaces the stored password and ends the admin's sessions. `docker restart` is not enough: it keeps the old environment                                                                                         |
-| 429 on sign-in or sign-up                                          | Sign-in allows 5 attempts a minute per IP and e-mail address, sign-up 3 accounts an hour per IP; the response carries `Retry-After`. Behind a reverse proxy without `TRUST_PROXY=true`, every visitor shares the proxy's IP. The counters are in memory and reset on restart                                                                                  |
-| Sign-up refused with 403                                           | `REGISTRATION_ENABLED=false`, or the server holds 1,000 accounts                                                                                                                                                                                                                                                                                              |
-| Posters missing for everyone                                       | Visitors' browsers cannot reach Wikimedia, or Wikimedia changed a URL. The app draws a placeholder for every failed image. `POSTERS=generated` uses placeholders everywhere                                                                                                                                                                                   |
+| Symptom                                                            | Likely cause and what to do                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container `unhealthy`                                              | The probe's last outputs: `docker inspect --format '{{json .State.Health}}' movielib`. A line such as `unhealthy: GET http://127.0.0.1:4100/ready returned 503` means the app runs but is not ready (next rows); `unhealthy: GET http://127.0.0.1:4100/ready failed: fetch failed (ECONNREFUSED)` means it is not listening. Then read `docker logs movielib`                      |
+| `/ready` answers 503, `status: starting`, `seeded: false`          | The seed has not committed. Normal for the first seconds. If it stays, look for an error from `SeedService` in the log                                                                                                                                                                                                                                                             |
+| `/ready` answers 503, `db: error`                                  | The database cannot be opened or read. Check that the volume is mounted at `/data` and owned by 10001, and that the disk is not full                                                                                                                                                                                                                                               |
+| Container exits at once with `Invalid environment variables: NAME` | A value is invalid (a boolean other than true/false/1/0, a malformed URL, an `ADMIN_PASSWORD` under 12 characters, or only one of `AI_API_URL` and `AI_API_KEY`). Fix the named variable and run again                                                                                                                                                                             |
+| `port is already allocated`                                        | Something else uses 4100, often an older container: `docker ps -a`. Remove it or publish another host port (`-p 8080:4100`)                                                                                                                                                                                                                                                        |
+| `The container name "/movielib" is already in use`                 | The old container still exists: `docker rm movielib` (the volume stays)                                                                                                                                                                                                                                                                                                            |
+| AI notice `ai_disabled`                                            | `AI_API_URL` and `AI_API_KEY` were not passed. `/ready` shows `ai: disabled`. Export both and recreate the container                                                                                                                                                                                                                                                               |
+| AI notice `ai_unavailable`                                         | The endpoint was unreachable, answered 5xx, 404 or 400, or rejected the key (401/403). A rejected key is logged once at error level (`Check AI_API_KEY`). Each failed call logs `AI call failed: kind=... status=...`                                                                                                                                                              |
+| AI notice `ai_timeout`                                             | No answer within 70 s, or the endpoint answered 504                                                                                                                                                                                                                                                                                                                                |
+| AI notice `ai_busy`                                                | The app's own global quota (6 calls a minute, 250 a day) is spent, the endpoint answered 429 (the app then stops calling for its `Retry-After`, or 60 s), or more than 3 queries were waiting or one waited over 10 s. The answer carries `Retry-After`. A 429 instead means the caller's own quota is spent: 3 questions a minute and 20 a day per account and per client address |
+| AI notice `ai_invalid`                                             | The model's answer could not be used. Occasional ones are expected; many in a row suggest the endpoint changed its reply format                                                                                                                                                                                                                                                    |
+| AI counters                                                        | `GET /api/v1/admin/runtime` (admin) shows `ai.mode`, `calls`, `failures`, `cacheHits`, `queued`, `fallbacks`, `lastCallAt`, `lastDurationMs`                                                                                                                                                                                                                                       |
+| 500 responses with a `requestId`, disk errors in the log           | Disk full or the volume is read-only. Check `docker system df` and free space on the host; remove unused images with `docker image prune`. Logs are already capped at 30 MB and the WAL at 16 MB after checkpoints. Find the error with `docker logs movielib \| grep <requestId>`                                                                                                 |
+| Forgotten admin password                                           | Export a new `ADMIN_PASSWORD` (12 to 128 characters), then `docker stop movielib && docker rm movielib` and run the command again. The start replaces the stored password and ends the admin's sessions. `docker restart` is not enough: it keeps the old environment                                                                                                              |
+| 429 on sign-in or sign-up                                          | Sign-in allows 5 attempts a minute per IP and e-mail address, and 20 a minute per IP whatever the e-mail (an IPv6 client counts by its /64). Sign-up allows 3 accounts an hour per IP. The response carries `Retry-After`. Behind a reverse proxy without `TRUST_PROXY=true`, every visitor shares the proxy's IP. The counters are in memory and reset on restart                 |
+| 503 "The server is busy" on sign-in, sign-up or password change    | Two password hashes run at once and 16 more may wait; beyond that the app refuses at once with `Retry-After: 2`. A few are normal under a burst. Many mean someone is flooding the sign-in: the per-IP limits above apply, and waiting hashes are not cancelled when their client disconnects                                                                                      |
+| Sign-up refused with 403                                           | `REGISTRATION_ENABLED=false`, or the server holds 1,000 accounts                                                                                                                                                                                                                                                                                                                   |
+| Posters missing for everyone                                       | Visitors' browsers cannot reach Wikimedia, or Wikimedia changed a URL. The app draws a placeholder for every failed image. `POSTERS=generated` uses placeholders everywhere                                                                                                                                                                                                        |
 
 ## Remove completely
 

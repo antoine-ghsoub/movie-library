@@ -19,7 +19,13 @@ generated from it in `packages/api-client/src/schema.d.ts`. The web app calls th
 through those types. `pnpm check:api` regenerates both and fails if they differ from the
 committed files, so a contract change is always visible in a diff.
 
-Requests and responses are JSON. Request bodies are limited to 100 kB.
+Requests and responses are JSON. Request bodies are limited to 100 kB. Every response under
+`/api`, errors included, carries `Cache-Control: no-store`: answers depend on the session, so no
+browser or proxy may keep them.
+
+Text limits count characters as Unicode code points, the unit SQLite's `length()` and the
+schema's CHECK constraints use. An emoji with a variation selector, such as a red heart, counts
+as two.
 
 The examples use `http://localhost:4100`, the address of a local `docker compose up`. Replace
 it with `http://<server>:4100` for another instance.
@@ -56,6 +62,15 @@ the cookie is `Secure` and named `__Host-sid` instead.
 - `GET /api/v1/auth/me` answers 200 for everyone: `{ "user": null }` when signed out.
 - A wrong e-mail address, a wrong password and a disabled account all get the same 401.
 - `POST /api/v1/auth/logout` ends the session and clears the cookie (204).
+- An account keeps at most 50 sessions. A new sign-in ends the oldest ones beyond that; this
+  matters for the demo accounts, which every visitor shares.
+- `POST /api/v1/auth/register` answers 409 when the address already has an account, so it tells
+  a caller that an address is registered. That is an accepted trade-off: the app sends no e-mail,
+  so it cannot give every sign-up the same "check your inbox" answer. The limit of 3 sign-ups an
+  hour per IP bounds the probing.
+- Password hashing is deliberately slow (argon2id). Two hashes run at once and at most 16 more
+  wait. When that line is full, register, login and password change answer 503 with
+  `Retry-After: 2` instead of queueing.
 - A role change, disabling an account and an admin's "sign out everywhere" end the user's
   sessions at once. A password change ends every other session of the user.
 - The public demo member and editor credentials are listed by `GET /api/v1/meta` and in the
@@ -116,6 +131,11 @@ What to expect:
 - A duplicate (an e-mail already registered, a second review of the same movie) is a 409.
 - 401 means not signed in; 403 means signed in without the right, or a missing CSRF header.
 - 429 comes with a `Retry-After` header in seconds.
+- 503 with `Retry-After` means the server is busy hashing passwords (see
+  [Signing in](#signing-in)). Try again after the given seconds.
+- A value that passes validation but breaks a database CHECK constraint is a 400 with the detail
+  "The request does not satisfy a data constraint.", not a 500. It should not happen: the
+  server logs it as a validation gap to fix.
 - An unexpected error is a 500 with a fixed `detail` and the `requestId`. Its details go to the
   server log only.
 - An unknown path outside the API (`/missing.png`) is a problem+json 404 too, never an HTML page.
@@ -173,16 +193,16 @@ Lists that take `cursor` and `limit`: `GET /movies`, `/movies/{id}/reviews`, `/m
 
 `GET /api/v1/movies` takes these filters, all optional and combined with AND:
 
-| Parameter                  | Meaning                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------ |
-| `q`                        | Full-text search over title, original title, overview, directors and cast. Up to 200 characters  |
-| `genre`                    | A genre slug; repeat it (`genre=drama&genre=war`) for movies that have all of them               |
-| `yearFrom`, `yearTo`       | Release years, inclusive, 1888 to 2100                                                           |
-| `runtimeMin`, `runtimeMax` | Minutes, 1 to 1000. Movies with an unknown runtime are excluded when either is set               |
-| `minRating`                | 0 to 10. Only rated movies match                                                                 |
-| `language`                 | Original language, one of the values from `GET /catalog/facets`; ASCII letters match in any case |
-| `person`                   | A person id: movies they directed or acted in                                                    |
-| `sort`                     | See below                                                                                        |
+| Parameter                  | Meaning                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `q`                        | Full-text search over title, original title, overview, directors and cast. Up to 200 characters                                    |
+| `genre`                    | A genre slug; repeat it (`genre=drama&genre=war`) for movies that have all of them                                                 |
+| `yearFrom`, `yearTo`       | Release years, inclusive, 1888 to 2100                                                                                             |
+| `runtimeMin`, `runtimeMax` | Minutes, 1 to 1000. Movies with an unknown runtime are excluded when either is set                                                 |
+| `minRating`                | 0 to 10, compared with the one-decimal `ratingAvg` the responses show. Above 0, unrated movies are left out; 0 means no constraint |
+| `language`                 | Original language, one of the values from `GET /catalog/facets`; ASCII letters match in any case                                   |
+| `person`                   | A person id: movies they directed or acted in                                                                                      |
+| `sort`                     | See below                                                                                                                          |
 
 Search text is cleaned before it reaches SQLite: only letters, digits and combining marks are
 kept, each word is quoted, and the last word matches as a prefix. Matching ignores case and
@@ -200,6 +220,15 @@ accents: `q=amelie` finds Amélie. Text with nothing searchable in it (`***`) me
 
 `GET /api/v1/catalog/facets` gives the filter options (genres and languages with counts, year and
 runtime ranges). `GET /api/v1/people?q=` finds people by name for the movie form's picker.
+
+## Adding and editing movies
+
+`POST /api/v1/movies` and `PATCH /api/v1/movies/{id}` (editor) take the fields shown in Swagger UI.
+One rule is easy to miss: `posterUrl` must be an `https` URL on `upload.wikimedia.org` or
+`thumb.wikimedia.org`, the hosts every seeded poster comes from, with no user name, password or
+port. Anything else is a 400. Browsers load posters straight from that host, so another one,
+entered through the public editor account, could track every visitor. The Content-Security-Policy
+allows images from exactly these two hosts.
 
 ## AI search
 
@@ -229,26 +258,31 @@ On a server without the AI endpoint configured it answered:
 - `notice` says why the fallback was used: `ai_disabled`, `ai_unavailable`, `ai_timeout`,
   `ai_busy` or `ai_invalid`; `null` with `source: ai`. Every AI failure is still a 200.
 - With `ai_busy` the response also carries `Retry-After`.
-- The only error specific to this route is 429, when the caller passed their own quota of 3
-  questions a minute or 20 a day. Only answers that came from the model count against it.
-  The same question (ignoring case and spacing) is answered from a cache for 24 hours.
+- The only error specific to this route is 429 with `Retry-After`, when the caller is over their
+  own quota: 3 questions a minute and 20 a day per account, and the same again per client
+  address across all its accounts (an IPv6 client counts by its /64). A demo account's quota is
+  kept per address, because every visitor shares the account. Only answers that came from the
+  model count against these quotas.
+- The same question (ignoring case and spacing) is answered from a cache for 24 hours. A demo
+  reset clears the cache.
 
 How the helper protects the AI endpoint (one call at a time, global quotas, timeouts) is in
 [architecture.md](architecture.md) and [ADR 0008](adr/0008-ai-search-helper.md).
 
 ## Rate limits
 
-In memory, per process, keyed by client IP and route. A limited request gets a 429 problem with
-`Retry-After`.
+In memory, per process, keyed by client IP and route, so they reset on restart. Behind a reverse
+proxy, set `TRUST_PROXY=true`, or every client shares the proxy's IP. A limited request gets a 429
+problem with `Retry-After`.
 
-| Scope                    | Limit                                                                                                                                  |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Every route (default)    | 120 requests a minute per IP                                                                                                           |
-| `POST /auth/login`       | 5 a minute per IP and e-mail address                                                                                                   |
-| `POST /auth/register`    | 3 an hour per IP; registration also closes at 1,000 accounts                                                                           |
-| `PATCH /auth/password`   | 5 per 15 minutes per IP                                                                                                                |
-| `POST /search/interpret` | 10 a minute per IP; then 3 a minute and 20 a day per user; then 6 calls a minute and 250 a day to the AI endpoint for the whole server |
-| `/health`, `/ready`      | Not limited                                                                                                                            |
+| Scope                    | Limit                                                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every route (default)    | 120 requests a minute per IP                                                                                                                                     |
+| `POST /auth/login`       | 5 a minute per IP and e-mail address, and 20 a minute per IP whatever the e-mail (an IPv6 client by its /64)                                                     |
+| `POST /auth/register`    | 3 an hour per IP; registration also closes at 1,000 accounts                                                                                                     |
+| `PATCH /auth/password`   | 5 per 15 minutes per IP                                                                                                                                          |
+| `POST /search/interpret` | 10 a minute per IP; then 3 a minute and 20 a day per account and per client address; then 6 calls a minute and 250 a day to the AI endpoint for the whole server |
+| `/health`, `/ready`      | Not limited                                                                                                                                                      |
 
 ## Who may call what
 
@@ -311,6 +345,7 @@ Rules the access level alone does not express, checked in the services:
 
 - `PATCH /reviews/{id}`: only the author may edit a review, whatever their role. A moderator may
   hide it or delete it, never rewrite it.
+- Saving a review with unchanged text changes nothing: the review is not marked as edited.
 - `DELETE /reviews/{id}`: the author, or any editor or admin.
 - Hidden reviews are visible to their author and to editors and admins only.
 - A deleted movie is a 404 for everyone except admins, who see it with `deletedAt` set.
