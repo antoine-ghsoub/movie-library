@@ -36,7 +36,10 @@ export const MOVIE_SORTS = [
 export type MovieSort = (typeof MOVIE_SORTS)[number];
 
 /** Upper bound for filter values (a filter is not a new movie, so no "current year + 5" rule). */
-const MAX_FILTER_YEAR = 2100;
+export const MAX_FILTER_YEAR = 2100;
+/** Bounds of the runtime filters, in minutes (the movie form accepts the same range). */
+export const MIN_FILTER_RUNTIME = 1;
+export const MAX_FILTER_RUNTIME = 1000;
 
 /**
  * Movie filters. The same names are used by `GET /movies`, by the SPA's URL and by the AI search
@@ -84,20 +87,30 @@ export class MovieFiltersDto {
   @Max(MAX_FILTER_YEAR)
   yearTo?: number;
 
-  @ApiPropertyOptional({ description: 'Minutes.', minimum: 1, maximum: 1000, example: 90 })
+  @ApiPropertyOptional({
+    description: 'Minutes.',
+    minimum: MIN_FILTER_RUNTIME,
+    maximum: MAX_FILTER_RUNTIME,
+    example: 90,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(1000)
+  @Min(MIN_FILTER_RUNTIME)
+  @Max(MAX_FILTER_RUNTIME)
   runtimeMin?: number;
 
-  @ApiPropertyOptional({ description: 'Minutes.', minimum: 1, maximum: 1000, example: 120 })
+  @ApiPropertyOptional({
+    description: 'Minutes.',
+    minimum: MIN_FILTER_RUNTIME,
+    maximum: MAX_FILTER_RUNTIME,
+    example: 120,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(1000)
+  @Min(MIN_FILTER_RUNTIME)
+  @Max(MAX_FILTER_RUNTIME)
   runtimeMax?: number;
 
   @ApiPropertyOptional({

@@ -29,6 +29,11 @@ export function withoutUndefined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, entry]) => entry !== undefined)) as T;
 }
 
+/** `value` rounded to an integer and clamped to `min..max`; undefined for null. */
+export function clampInteger(value: number | null, min: number, max: number): number | undefined {
+  return value === null ? undefined : Math.min(Math.max(Math.round(value), min), max);
+}
+
 /** Cache key of a query: NFKC, trimmed, lower-cased, whitespace collapsed. */
 export function normaliseQuery(query: string): string {
   return query.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');

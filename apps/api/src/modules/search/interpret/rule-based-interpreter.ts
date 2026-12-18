@@ -1,7 +1,14 @@
 import { MIN_MOVIE_YEAR, type GenreSlug } from '../../../common/domain.js';
-import type { MovieFiltersDto, MovieSort } from '../../movies/dto/movie-filters.dto.js';
+import {
+  MAX_FILTER_RUNTIME,
+  MAX_FILTER_YEAR,
+  MIN_FILTER_RUNTIME,
+  type MovieFiltersDto,
+  type MovieSort,
+} from '../../movies/dto/movie-filters.dto.js';
 import { describeFilters } from './describe-filters.js';
 import {
+  clampInteger,
   MAX_GENRES,
   MAX_KEYWORDS_LENGTH,
   truncate,
@@ -122,7 +129,7 @@ function durationPattern(capture: boolean): string {
 const DURATION = durationPattern(false);
 const DURATION_PARTS = new RegExp(`^(?:${durationPattern(true)})$`, 'u');
 
-/** Minutes in a DURATION match, or null when out of the 1 to 1000 range. */
+/** Minutes in a DURATION match, or null when out of the range of the runtime filters. */
 function parseDuration(text: string | undefined): number | null {
   const parts = text === undefined ? null : DURATION_PARTS.exec(text);
   if (!parts) {
@@ -139,7 +146,9 @@ function parseDuration(text: string | undefined): number | null {
   } else if (digitMinutes !== undefined || wordMinutes !== undefined) {
     total = parseNumber(digitMinutes ?? wordMinutes);
   }
-  return total !== null && total >= 1 && total <= 1000 ? Math.round(total) : null;
+  return total !== null && total >= MIN_FILTER_RUNTIME && total <= MAX_FILTER_RUNTIME
+    ? Math.round(total)
+    : null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -210,15 +219,53 @@ function parseDecade(
 // ---------------------------------------------------------------------------------------------
 // Draft setters (the first rule to set a field wins)
 
+interface Bounds {
+  min: number;
+  max: number;
+}
+
+/** What GET /movies accepts for yearFrom and yearTo, and for runtimeMin and runtimeMax. */
+const YEAR_BOUNDS: Bounds = { min: MIN_MOVIE_YEAR, max: MAX_FILTER_YEAR };
+const RUNTIME_BOUNDS: Bounds = { min: MIN_FILTER_RUNTIME, max: MAX_FILTER_RUNTIME };
+
+/**
+ * The range `from..to` (either end may be open) clamped to `bounds`, or null when no value of it
+ * is inside them: "before 1888" ends before the first film, "the early 1880s" (1888 to 1883 once
+ * clamped) is inverted.
+ */
+function clampRange(
+  from: number | undefined,
+  to: number | undefined,
+  bounds: Bounds,
+): [number | undefined, number | undefined] | null {
+  const low = from ?? bounds.min;
+  const high = to ?? bounds.max;
+  if (low > high || high < bounds.min || low > bounds.max) {
+    return null;
+  }
+  const clamp = (value: number | undefined) => clampInteger(value ?? null, bounds.min, bounds.max);
+  return [clamp(from), clamp(to)];
+}
+
+/**
+ * A rule with an empty range still consumes its phrase, so that a later rule cannot misread a
+ * part of it ("1888" alone would be read as that year), but sets no filter.
+ */
 function setYears(draft: Draft, from: number | undefined, to: number | undefined): true {
-  draft.yearFrom ??= from;
-  draft.yearTo ??= to;
+  const range = clampRange(from, to, YEAR_BOUNDS);
+  if (range) {
+    draft.yearFrom ??= range[0];
+    draft.yearTo ??= range[1];
+  }
   return true;
 }
 
 function setRuntime(draft: Draft, min: number | undefined, max: number | undefined): true {
-  draft.runtimeMin ??= min;
-  draft.runtimeMax ??= max;
+  const range = clampRange(min, max, RUNTIME_BOUNDS);
+  if (range) {
+    draft.runtimeMin ??= range[0];
+    draft.runtimeMax ??= range[1];
+  }
   return true;
 }
 

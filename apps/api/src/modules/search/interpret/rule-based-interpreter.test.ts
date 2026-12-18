@@ -1,7 +1,8 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { MovieFiltersDto } from '../../movies/dto/movie-filters.dto.js';
+import { MovieFiltersDto, MovieListQueryDto } from '../../movies/dto/movie-filters.dto.js';
+import { planMovieList } from '../../movies/movie-list-plan.js';
 import { interpretRules } from './rule-based-interpreter.js';
 
 const context = {
@@ -81,6 +82,20 @@ describe('interpretRules', () => {
     it('lets the first year phrase win when two disagree', () => {
       expect(filtersOf('90s movies from 1975')).toEqual({ yearFrom: 1990, yearTo: 1999 });
     });
+
+    it('clamps a range to the years GET /movies accepts', () => {
+      expect(filtersOf('films from the last 145 years')).toEqual({
+        yearFrom: 1888,
+        yearTo: 2026,
+      });
+    });
+
+    it.each(['before 1888', 'before the 1880s', 'the early 1880s', 'pre-1888 films'])(
+      'drops %s, which leaves no year to match, without reading a year out of it',
+      (query) => {
+        expect(filtersOf(query)).toEqual({});
+      },
+    );
   });
 
   describe('runtime', () => {
@@ -109,6 +124,10 @@ describe('interpretRules', () => {
       ['long movies', { runtimeMin: 150 }],
     ])('%s', (query, expected) => {
       expect(filtersOf(query)).toEqual(expected);
+    });
+
+    it('clamps a range to the runtimes GET /movies accepts', () => {
+      expect(filtersOf('about 995 minutes')).toEqual({ runtimeMin: 980, runtimeMax: 1000 });
     });
 
     it('does not read ordinary words as durations', () => {
@@ -298,5 +317,76 @@ describe('interpretRules', () => {
         expect(explanation.length).toBeLessThanOrEqual(200);
       }
     });
+  });
+
+  describe('every answer is a query GET /movies accepts', () => {
+    /** Small deterministic PRNG (mulberry32), so a failure can be replayed. */
+    function seededRandom(seed: number): () => number {
+      let state = seed;
+      return () => {
+        state = (state + 0x6d2b79f5) | 0;
+        let value = Math.imul(state ^ (state >>> 15), 1 | state);
+        value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    const random = seededRandom(20261218);
+    const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+    const between = (low: number, high: number) => low + Math.floor(random() * (high - low + 1));
+
+    /** Phrases around the edges of the year, runtime and rating ranges. */
+    const PHRASES: ReadonlyArray<() => string> = [
+      () => `films from the last ${between(1, 200)} years`,
+      () => `the past ${pick(['few', 'ten', 'ninety', String(between(100, 160))])} years`,
+      () => `before ${between(1880, 1895)}`,
+      () => `after ${between(2020, 2099)}`,
+      () => `${between(1880, 2099)} or later`,
+      () => `until ${between(1880, 1900)}`,
+      () => `between ${between(1880, 2099)} and ${between(1880, 2099)}`,
+      () =>
+        `${pick(['before', 'after', 'since', 'in', ''])} the ${pick(['early', 'mid', 'late', ''])} ${pick(['1880s', '1890s', '2020s', '2090s', '80s', '00s', 'twenties'])}`,
+      () =>
+        `${pick(['about', 'around', 'under', 'over', 'at least', 'at most', ''])} ${between(0, 1100)} minutes`,
+      () => `${pick(['about', 'under', 'over', ''])} ${between(0, 20)} hours`,
+      () => `between ${between(0, 1100)} and ${between(0, 1100)} minutes`,
+      () => `${between(0, 1100)}-${between(0, 1100)} min`,
+      () =>
+        `rated ${pick(['above', 'at least', 'over', ''])} ${(random() * 12).toFixed(pick([0, 1, 2]))}`,
+      () => pick(['highly rated', 'top rated', 'newest first', 'oldest', 'best', 'a to z']),
+      () => pick(['sci-fi', 'rom-com', 'french', 'no horror', 'documentaries', 'japanese']),
+      () => pick(['space', 'robots', 'blade runner 2049', '1850', '???', '🎬', 'ocean’s eleven']),
+    ];
+
+    function sentence(): string {
+      return Array.from({ length: between(1, 4) }, () => pick(PHRASES)()).join(' ');
+    }
+
+    const handPicked = [
+      'films from the last 145 years',
+      'about 995 minutes',
+      'before 1888',
+      'before the 1880s',
+      'the early 1880s',
+      'mid 1880s dramas about 1000 minutes rated 0.01',
+      'after 2099 over 1000 minutes',
+      'between 1 and 1000 minutes from the last 150 years',
+    ];
+    const sentences = [...handPicked, ...Array.from({ length: 400 }, sentence)];
+    const contexts = [context, { ...context, currentYear: 2101 }];
+
+    it.each(contexts.map((each) => [each.currentYear, each] as const))(
+      'with the current year %i',
+      (_year, eachContext) => {
+        for (const query of sentences) {
+          const { filters } = interpretRules(query, eachContext);
+          const dto = plainToInstance(MovieListQueryDto, filters);
+
+          const errors = validateSync(dto, { whitelist: true, forbidNonWhitelisted: true });
+          expect(errors, `${query} -> ${JSON.stringify(filters)}`).toEqual([]);
+          expect(() => planMovieList(dto), query).not.toThrow();
+        }
+      },
+    );
   });
 });

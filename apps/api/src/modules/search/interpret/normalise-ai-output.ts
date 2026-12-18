@@ -1,12 +1,15 @@
 import { z } from 'zod';
 import { GENRES, MIN_MOVIE_YEAR, type GenreSlug } from '../../../common/domain.js';
 import {
+  MAX_FILTER_RUNTIME,
+  MIN_FILTER_RUNTIME,
   MOVIE_SORTS,
   type MovieFiltersDto,
   type MovieSort,
 } from '../../movies/dto/movie-filters.dto.js';
 import { describeFilters } from './describe-filters.js';
 import {
+  clampInteger,
   MAX_EXPLANATION_LENGTH,
   MAX_GENRES,
   MAX_KEYWORDS_LENGTH,
@@ -30,7 +33,6 @@ export interface NormaliseContext extends Pick<CatalogContext, 'currentYear' | '
 
 const MAX_PEOPLE = 3;
 const MAX_PERSON_NAME_LENGTH = 100;
-const MAX_RUNTIME = 1000;
 
 /*
  * Each property is checked on its own: a wrong type becomes "not set" (`.catch`) instead of
@@ -58,10 +60,6 @@ const GENRE_BY_NAME = new Map<string, GenreSlug>(
     [genre.name.toLowerCase(), genre.slug],
   ]),
 );
-
-function clampInteger(value: number | null, min: number, max: number): number | undefined {
-  return value === null ? undefined : Math.min(Math.max(Math.round(value), min), max);
-}
 
 function ordered(
   low: number | undefined,
@@ -151,8 +149,8 @@ export function normaliseAiOutput(
     clampInteger(output.yearTo, MIN_MOVIE_YEAR, maxYear),
   );
   const [runtimeMin, runtimeMax] = ordered(
-    clampInteger(output.runtimeMin, 1, MAX_RUNTIME),
-    clampInteger(output.runtimeMax, 1, MAX_RUNTIME),
+    clampInteger(output.runtimeMin, MIN_FILTER_RUNTIME, MAX_FILTER_RUNTIME),
+    clampInteger(output.runtimeMax, MIN_FILTER_RUNTIME, MAX_FILTER_RUNTIME),
   );
 
   let person: PersonMatch | null = null;
