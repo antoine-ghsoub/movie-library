@@ -4,16 +4,22 @@ name: Verify deployment
 # (scripts/smoke.sh) against the deployed server from a GitHub runner, over the public internet,
 # as a visitor would reach it, and checks that it serves the expected commit.
 #
-# The server's address is not in the repository: it comes from the base_url input, or from the
-# repository variable DEPLOY_URL (Settings > Secrets and variables > Actions > Variables), e.g.
-# http://<server address>:4100. The smoke test signs in with the public demo accounts and leaves
-# no data behind (its test film is deleted again). The admin checks run only if the repository
-# has an ADMIN_PASSWORD secret; nothing else is needed.
+# The logs of this public repository are world-readable, and the server's address must never
+# appear in them. It is therefore read from the repository SECRET DEPLOY_URL (Settings > Secrets
+# and variables > Actions > Secrets), e.g. http://<server address>:4100, never from a variable:
+# the runner prints every step's environment and expressions in the log before the step runs,
+# and only secrets are masked there. The address is then masked as a whole, as host:port and as
+# the bare host (curl errors name the host), and no step or summary prints it.
+#
+# The smoke test signs in with the public demo accounts. The admin checks run only if the
+# repository has an ADMIN_PASSWORD secret; nothing else is needed.
 on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: Base URL of the deployment (empty = the DEPLOY_URL repository variable)
+        description: >-
+          Address to check instead of the DEPLOY_URL secret (empty = the secret). It is masked in
+          the log, but GitHub does not keep inputs secret: use the secret for the real server.
         required: false
         default: ''
       expected_sha:
@@ -36,45 +42,75 @@ jobs:
     permissions:
       contents: read
     steps:
+      # The first step, so the masks are in place before anything else runs. base_url is read
+      # from the event file instead of `inputs.base_url`: an expression would be printed in this
+      # step's log header, before the mask exists. Nothing here prints the address, valid or not.
+      - name: Target
+        id: target
+        env:
+          DEPLOY_URL: ${{ secrets.DEPLOY_URL }}
+        run: |
+          url=$(jq -r '.inputs.base_url // ""' "$GITHUB_EVENT_PATH")
+          source='the base_url input'
+          if [ -z "$url" ]; then
+            url=$DEPLOY_URL
+            source='the DEPLOY_URL secret'
+          fi
+          if [ -z "$url" ]; then
+            echo "::error title=No deployment URL::Pass base_url, or create the repository secret DEPLOY_URL (a secret, not a variable: variables are printed in this public log)."
+            exit 1
+          fi
+          url=${url%/}
+          # A bash match, not grep: grep accepts a value with a valid first line and more lines.
+          if ! [[ $url =~ ^https?://[^/[:space:]]+$ ]]; then
+            echo "::error title=Invalid deployment URL::$source is not http(s)://host[:port] without a path."
+            exit 1
+          fi
+          host_port=${url#*://}
+          case $host_port in
+            \[*\]) host=$host_port ;; # IPv6 address without a port
+            *) host=${host_port%:*} ;;
+          esac
+          for value in "$url" "$host_port" "$host" "${host//[\[\]]/}"; do
+            echo "::add-mask::$value"
+          done
+          echo "Target: $source (address masked)"
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+          echo "source=$source" >>"$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
-      # Inputs reach the scripts as environment variables, never pasted into the script text.
-      - name: Target
-        id: target
-        env:
-          INPUT_URL: ${{ inputs.base_url }}
-          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
-          EXPECTED_SHA: ${{ inputs.expected_sha }}
-        run: |
-          url=${INPUT_URL:-$DEPLOY_URL}
-          url=${url%/}
-          if [ -z "$url" ]; then
-            echo "::error title=No deployment URL::Pass base_url, or set the repository variable DEPLOY_URL."
-            exit 1
-          fi
-          if ! printf '%s' "$url" | grep -Eqx 'https?://[^/[:space:]]+'; then
-            echo "::error title=Invalid deployment URL::Expected http(s)://host[:port] without a path."
-            exit 1
-          fi
-          if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eqx '[0-9a-f]{7,40}'; then
-            echo "::error title=Invalid expected_sha::Expected a git commit SHA."
-            exit 1
-          fi
-          echo "url=$url" >>"$GITHUB_OUTPUT"
-
+      # No --show-error: curl's own messages name the host. The JSON is parsed without letting
+      # a parse error quote the response.
       - name: Deployed commit
         id: health
         env:
           BASE_URL: ${{ steps.target.outputs.url }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: |
-          health=$(curl --silent --show-error --fail --max-time 10 "$BASE_URL/health")
-          git_sha=$(printf '%s' "$health" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).gitSha')
-          version=$(printf '%s' "$health" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')
+          if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eqx '[0-9a-f]{7,40}'; then
+            echo "::error title=Invalid expected_sha::Expected a git commit SHA."
+            exit 1
+          fi
+          if ! health=$(curl --silent --fail --max-time 10 "$BASE_URL/health"); then
+            echo "::error title=Deployment not reachable::GET /health did not answer 200 within 10 s."
+            exit 1
+          fi
+          if ! read -r version git_sha < <(printf '%s' "$health" | node -e '
+            let text = "";
+            process.stdin.on("data", (chunk) => (text += chunk)).on("end", () => {
+              try {
+                const { version, gitSha } = JSON.parse(text);
+                if (version && gitSha) process.stdout.write(`${version} ${gitSha}\n`);
+              } catch {}
+            });'); then
+            echo "::error title=Unexpected /health answer::GET /health did not return a version and a gitSha."
+            exit 1
+          fi
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "git_sha=$git_sha" >>"$GITHUB_OUTPUT"
           echo "Deployed: version $version, commit $git_sha"
@@ -84,19 +120,22 @@ jobs:
             exit 1
           fi
 
+      # SMOKE_QUIET: smoke.sh prints neither the address nor curl's errors.
       - name: Smoke test
         env:
           BASE_URL: ${{ steps.target.outputs.url }}
+          SMOKE_QUIET: 'true'
           # Empty when the repository has no such secret: the smoke test then skips the admin checks.
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
         run: |
           set -o pipefail
           scripts/smoke.sh "$BASE_URL" | tee "$RUNNER_TEMP/smoke.txt"
 
+      # Names where the address came from, never the address.
       - name: Job summary
         if: always()
         env:
-          BASE_URL: ${{ steps.target.outputs.url }}
+          SOURCE: ${{ steps.target.outputs.source }}
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           VERSION: ${{ steps.health.outputs.version }}
           GIT_SHA: ${{ steps.health.outputs.git_sha }}
@@ -104,7 +143,7 @@ jobs:
           {
             echo '## Deployment verification'
             echo
-            echo "- Target: \`${BASE_URL:-none}\`"
+            echo "- Target: ${SOURCE:-none} (address not shown)"
             echo "- Deployed: version \`${VERSION:-unknown}\`, commit \`${GIT_SHA:-unknown}\`"
             echo "- Expected commit: \`${EXPECTED_SHA:-not checked}\`"
             if [ -f "$RUNNER_TEMP/smoke.txt" ]; then

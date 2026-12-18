@@ -4,6 +4,8 @@
 #   scripts/smoke.sh [BASE_URL]                       default: http://localhost:4100
 #   EXPECTED_SHA=<git sha> scripts/smoke.sh URL       also require /health to report that commit
 #   ADMIN_PASSWORD=<password> scripts/smoke.sh URL    also sign in as the admin (skipped otherwise)
+#   SMOKE_QUIET=true scripts/smoke.sh URL             never print the address, nor curl's errors
+#                                                     (they name the host): for public CI logs
 #
 # Safe against the live server: about 30 requests, at most one login per account (the login
 # limit is 5 a minute per address and account), and the only write is a film that the demo
@@ -17,6 +19,12 @@ BASE_URL=${1:-${BASE_URL:-http://localhost:4100}}
 BASE_URL=${BASE_URL%/}
 EXPECTED_SHA=${EXPECTED_SHA:-}
 ADMIN_EMAIL=${ADMIN_EMAIL:-admin@demo.local}
+SMOKE_QUIET=${SMOKE_QUIET:-false}
+
+# curl's error messages ("Failed to connect to <host> port ...") are left out in quiet mode; a
+# request that fails still shows up as status 000 in its check.
+curl_errors=(--show-error)
+if [ "$SMOKE_QUIET" = true ]; then curl_errors=(); fi
 
 checks=0
 failures=0
@@ -43,12 +51,12 @@ skip() {
 request() {
   local method=$1 path=$2
   shift 2
-  STATUS=$(curl --silent --show-error --max-time 10 --output "$work_dir/body" \
+  STATUS=$(curl --silent "${curl_errors[@]}" --max-time 10 --output "$work_dir/body" \
     --dump-header "$work_dir/headers" --write-out '%{http_code}' --request "$method" \
     -H 'X-Requested-With: XMLHttpRequest' "$@" "$BASE_URL$path") || STATUS=000
   # NUL bytes removed: a compressed body is checked by its headers only.
-  BODY=$(tr -d '\000' <"$work_dir/body" 2>/dev/null || true)
-  HEADERS=$(tr -d '\r' <"$work_dir/headers" 2>/dev/null | tr '[:upper:]' '[:lower:]' || true)
+  BODY=$(tr -d '\000' 2>/dev/null <"$work_dir/body" || true)
+  HEADERS=$(tr -d '\r' 2>/dev/null <"$work_dir/headers" | tr '[:upper:]' '[:lower:]' || true)
 }
 
 # header NAME: the value of a response header of the last request (NAME in lower case).
@@ -350,7 +358,11 @@ check_editor_crud() {
 
 # --- Run ---------------------------------------------------------------------------------------
 
-printf 'Smoke test against %s\n' "$BASE_URL"
+if [ "$SMOKE_QUIET" = true ]; then
+  printf 'Smoke test (quiet: the address is not shown)\n'
+else
+  printf 'Smoke test against %s\n' "$BASE_URL"
+fi
 check_health
 check_ready
 check_spa
