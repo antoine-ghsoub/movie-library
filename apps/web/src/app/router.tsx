@@ -76,6 +76,12 @@ export function createRoutes(queryClient: QueryClient): RouteObject[] {
                       .WatchlistPage,
                   }),
                 },
+                {
+                  path: 'account',
+                  lazy: async () => ({
+                    Component: (await import('@/features/account/pages/AccountPage')).AccountPage,
+                  }),
+                },
               ],
             },
             {
