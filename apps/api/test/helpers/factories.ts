@@ -184,6 +184,8 @@ export function createRating(db: AppDatabase, input: RatingInput): RatingRow {
       .set({
         ratingCount: sql`(select count(*) from ratings where movie_id = ${input.movieId})`,
         ratingAvg: sql`coalesce((select avg(score) from ratings where movie_id = ${input.movieId}), 0)`,
+        // A rating is not an edit of the movie: keep updated_at as it is, like the ratings module.
+        updatedAt: sql`updated_at`,
       })
       .where(eq(movies.id, input.movieId))
       .run();
