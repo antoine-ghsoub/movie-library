@@ -2267,7 +2267,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "maxLength": 600,
+              "maxLength": 1200,
               "type": "string"
             }
           },
@@ -2573,7 +2573,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "maxLength": 600,
+              "maxLength": 1200,
               "type": "string"
             }
           },
@@ -3172,7 +3172,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "maxLength": 600,
+              "maxLength": 1200,
               "type": "string"
             }
           },
@@ -3404,7 +3404,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "maxLength": 600,
+              "maxLength": 1200,
               "type": "string"
             }
           },
@@ -3610,7 +3610,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "maxLength": 600,
+              "maxLength": 1200,
               "type": "string"
             }
           },
@@ -4187,7 +4187,7 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "maxLength": 600,
+              "maxLength": 1200,
               "type": "string"
             }
           },

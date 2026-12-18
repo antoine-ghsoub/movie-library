@@ -21,7 +21,7 @@ export interface Cursor {
 }
 
 /** Long enough for any title, short enough that nobody can post a megabyte. */
-const MAX_CURSOR_LENGTH = 600;
+const MAX_CURSOR_LENGTH = 1200;
 const BASE64URL = /^[A-Za-z0-9_-]+$/;
 
 export function encodeCursor(cursor: Cursor): string {

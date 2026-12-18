@@ -70,7 +70,7 @@ describe('cursor codec', () => {
     ['array value', encodeRaw({ s: 'popular', v: [1], id: 1 })],
     ['boolean value', encodeRaw({ s: 'popular', v: true, id: 1 })],
     ['extra keys', encodeRaw({ s: 'popular', v: 1, id: 1, admin: true })],
-    ['too long', 'A'.repeat(601)],
+    ['too long', 'A'.repeat(1201)],
   ])('rejects a cursor that is %s with a 400 on `cursor`', (_label, raw) => {
     const error = decodeError(raw);
 

@@ -9,5 +9,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
     environment: 'node',
+    // Integration tests boot a Nest app and hash with argon2; the 5 s default fails on a busy machine.
+    testTimeout: 20_000,
+    hookTimeout: 30_000,
   },
 });

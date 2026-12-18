@@ -104,15 +104,9 @@ describe('errors and request IDs', () => {
     expect(JSON.stringify(response.body)).not.toMatch(/secret|app\.db|at /);
   });
 
-  describe('contract stubs', () => {
-    it('answer 501 until a feature module implements them', async () => {
-      const response = await request(t.http).get('/api/v1/movies').expect(501);
-
-      expect(response.body).toMatchObject({ status: 501, title: 'Not Implemented' });
-    });
-
-    it('validate their query before the handler runs', async () => {
-      await request(t.http).get('/api/v1/movies?genre=drama&yearFrom=1990&limit=60').expect(501);
+  describe('query validation', () => {
+    it('accepts a valid query and reports every invalid key at once', async () => {
+      await request(t.http).get('/api/v1/movies?genre=drama&yearFrom=1990&limit=60').expect(200);
 
       const response = await request(t.http)
         .get('/api/v1/movies?genre=nope&limit=0&sort=random&extra=1')

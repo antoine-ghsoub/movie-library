@@ -20,11 +20,11 @@ export interface Page<T> {
 export class PageQueryDto {
   @ApiPropertyOptional({
     description: 'Opaque cursor from the previous page (`nextCursor`). Omit for the first page.',
-    maxLength: 600,
+    maxLength: 1200,
   })
   @IsOptional()
   @IsString()
-  @MaxLength(600)
+  @MaxLength(1200)
   cursor?: string;
 
   @ApiPropertyOptional({

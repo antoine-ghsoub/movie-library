@@ -84,9 +84,10 @@ describe('test helpers', () => {
   });
 
   it('loginAs and anonymous agents send the session cookie and the CSRF header', async () => {
-    // A member-only stub: 501 means the request passed the session, CSRF and role guards.
-    await loginAs(t, 'member').put('/api/v1/me/watchlist/1').expect(501);
-    await anonymous(t).put('/api/v1/me/watchlist/1').expect(401);
+    // A member-only route: 204 means the request passed the session, CSRF and role guards.
+    const movie = createMovie(t.db);
+    await loginAs(t, 'member').put(`/api/v1/me/watchlist/${movie.id}`).expect(204);
+    await anonymous(t).put(`/api/v1/me/watchlist/${movie.id}`).expect(401);
     await loginAs(t, createUser(t.db, { role: 'member' }))
       .get('/api/v1/admin/stats')
       .expect(403);
