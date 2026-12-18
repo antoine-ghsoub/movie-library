@@ -1,16 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars -- contract stub: parameters are used once implemented */
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  NotImplementedException,
-  Patch,
-  Post,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, Res } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -22,12 +10,15 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { CurrentUser, Public, Roles } from '../../common/auth/access.decorators.js';
 import type { AuthUser } from '../../common/auth/auth-user.js';
+import { SessionCookie } from '../../common/auth/session-cookie.js';
+import { SessionService } from '../../common/auth/session.service.js';
 import { ApiProblems } from '../../common/http/api-problems.decorator.js';
 import {
   THROTTLE_LOGIN,
   THROTTLE_PASSWORD_CHANGE,
   THROTTLE_REGISTER,
 } from '../../common/security/throttle.js';
+import { AuthService } from './auth.service.js';
 import {
   AuthResponseDto,
   ChangePasswordDto,
@@ -35,10 +26,17 @@ import {
   MeResponseDto,
   RegisterDto,
 } from './dto/auth.dto.js';
+import { toUserDto } from './dto/user.dto.js';
 
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {
+  constructor(
+    private readonly auth: AuthService,
+    private readonly sessions: SessionService,
+    private readonly cookie: SessionCookie,
+  ) {}
+
   @Post('register')
   @Public()
   @Throttle(THROTTLE_REGISTER)
@@ -48,11 +46,14 @@ export class AuthController {
   })
   @ApiCreatedResponse({ type: AuthResponseDto })
   @ApiProblems(400, 403, 409, 429)
-  register(
+  async register(
     @Body() body: RegisterDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthResponseDto> {
-    throw new NotImplementedException();
+    const { user, token } = await this.auth.register(body, this.cookie.read(request));
+    this.cookie.set(response, token);
+    return { user: toUserDto(user) };
   }
 
   @Post('login')
@@ -65,11 +66,14 @@ export class AuthController {
   })
   @ApiOkResponse({ type: AuthResponseDto })
   @ApiProblems(400, 401, 403, 429)
-  login(
+  async login(
     @Body() body: LoginDto,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<AuthResponseDto> {
-    throw new NotImplementedException();
+    const { user, token } = await this.auth.login(body, this.cookie.read(request));
+    this.cookie.set(response, token);
+    return { user: toUserDto(user) };
   }
 
   @Post('logout')
@@ -82,7 +86,11 @@ export class AuthController {
   @ApiNoContentResponse({ description: 'Signed out.' })
   @ApiProblems(403)
   logout(@Req() request: Request, @Res({ passthrough: true }) response: Response): void {
-    throw new NotImplementedException();
+    const token = this.cookie.read(request);
+    if (token) {
+      this.sessions.revoke(token);
+    }
+    this.cookie.clear(response);
   }
 
   @Get('me')
@@ -93,7 +101,7 @@ export class AuthController {
   })
   @ApiOkResponse({ type: MeResponseDto })
   getCurrentUser(@CurrentUser() user: AuthUser | null): MeResponseDto {
-    throw new NotImplementedException();
+    return { user: user ? toUserDto(user) : null };
   }
 
   @Patch('password')
@@ -113,6 +121,6 @@ export class AuthController {
     @Body() body: ChangePasswordDto,
     @Req() request: Request,
   ): Promise<void> {
-    throw new NotImplementedException();
+    return this.auth.changePassword(user, body, this.cookie.read(request));
   }
 }
