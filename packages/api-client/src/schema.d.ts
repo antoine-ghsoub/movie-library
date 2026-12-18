@@ -540,7 +540,7 @@ export interface paths {
         put?: never;
         /**
          * Turn a sentence into catalog filters (AI, with a plain-search fallback)
-         * @description Any AI failure is still a 200 with `source: fallback` and a `notice`. 429 with Retry-After only when the caller is over their own limit.
+         * @description Any AI failure is still a 200 with `source: fallback` and a `notice`. 429 with Retry-After only when the caller is over their own limit (per account and per client address).
          */
         post: operations["interpretSearch"];
         delete?: never;

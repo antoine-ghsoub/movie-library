@@ -4820,7 +4820,7 @@
     },
     "/api/v1/search/interpret": {
       "post": {
-        "description": "Any AI failure is still a 200 with `source: fallback` and a `notice`. 429 with Retry-After only when the caller is over their own limit.",
+        "description": "Any AI failure is still a 200 with `source: fallback` and a `notice`. 429 with Retry-After only when the caller is over their own limit (per account and per client address).",
         "operationId": "interpretSearch",
         "parameters": [],
         "requestBody": {

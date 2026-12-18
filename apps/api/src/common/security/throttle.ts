@@ -72,7 +72,8 @@ export const THROTTLE_REGISTER = { default: { limit: 3, ttl: hours(1) } };
 export const THROTTLE_PASSWORD_CHANGE = { default: { limit: 5, ttl: minutes(15) } };
 
 /**
- * AI search, per IP: 10 per minute. A coarse outer limit only; the per-user (3/min, 20/day) and
- * global (6/min, 250/day) AI quotas live in the AI module, which knows the user.
+ * AI search, per IP: 10 per minute. A coarse outer limit only; the per-user and per-address
+ * (3/min, 20/day each) and global (6/min, 250/day) AI quotas live in the AI module, which knows
+ * the user.
  */
 export const THROTTLE_AI = { default: { limit: 10, ttl: minutes(1) } };

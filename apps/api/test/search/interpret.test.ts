@@ -1,16 +1,20 @@
 // POST /search/interpret through the real app. Without AI_API_URL and outside production the
 // FakeAiClient answers, so the whole path (quotas, queue, cache, output check) runs as live.
+// TRUST_PROXY lets a test pick the client address with X-Forwarded-For; without the header every
+// request comes from the loopback address.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiMetrics } from '../../src/modules/search/ai/ai-metrics.js';
 import { Clock } from '../../src/modules/search/limits/clock.js';
 import { anonymous, loginAs, type Agent } from '../helpers/agents.js';
 import { createTestApp, type TestApp } from '../helpers/create-test-app.js';
-import { createMovie } from '../helpers/factories.js';
+import { createMovie, createUser } from '../helpers/factories.js';
 
 const INTERPRET = '/api/v1/search/interpret';
 const DAY = 24 * 60 * 60 * 1000;
 
 const ask = (agent: Agent, query: string) => agent.post(INTERPRET).send({ query });
+/** The agent's requests come from `ip`. */
+const from = (agent: Agent, ip: string) => agent.set('X-Forwarded-For', ip);
 
 describe('POST /search/interpret (fake AI)', () => {
   let t: TestApp;
@@ -18,7 +22,7 @@ describe('POST /search/interpret (fake AI)', () => {
   let metrics: AiMetrics;
 
   beforeAll(async () => {
-    t = await createTestApp();
+    t = await createTestApp({ env: { TRUST_PROXY: 'true' } });
     createMovie(t.db, { title: 'Amélie', language: 'French', year: 2001 });
     // Quotas and the cache read the injected clock; each test moves it on by two days, so it
     // starts with fresh minute and day quotas and an expired cache.
@@ -123,8 +127,8 @@ describe('POST /search/interpret (fake AI)', () => {
       expect(response.headers['retry-after']).toBe('45');
       expect(response.body).toMatchObject({ status: 429, title: 'Too Many Requests' });
       expect(response.body.detail).toMatch(/3 questions a minute/);
-      // Other users are not affected.
-      await ask(loginAs(t, 'member'), 'thrillers').expect(200);
+      // Other users elsewhere are not affected (one address shares a budget: see below).
+      await ask(from(loginAs(t, 'member'), '198.51.100.1'), 'thrillers').expect(200);
     });
 
     it('still serves a cached answer to a user over their quota', async () => {
@@ -163,14 +167,21 @@ describe('POST /search/interpret (fake AI)', () => {
     });
 
     it('answers ai_busy, not 429, once the server-wide quota of 6 a minute is spent', async () => {
-      for (const [index, agent] of [loginAs(t, 'member'), loginAs(t, 'member')].entries()) {
+      const users = [
+        from(loginAs(t, 'member'), '198.51.100.11'),
+        from(loginAs(t, 'member'), '198.51.100.12'),
+      ];
+      for (const [index, agent] of users.entries()) {
         for (const genre of ['dramas', 'comedies', 'westerns']) {
           await ask(agent, `${genre} ${index}`).expect(200);
         }
       }
       const callsBefore = metrics.snapshot().calls;
 
-      const response = await ask(loginAs(t, 'member'), 'war films from the 60s').expect(200);
+      const response = await ask(
+        from(loginAs(t, 'member'), '198.51.100.13'),
+        'war films from the 60s',
+      ).expect(200);
 
       expect(response.body).toEqual({
         filters: { genre: ['war'], yearFrom: 1960, yearTo: 1969 },
@@ -180,6 +191,82 @@ describe('POST /search/interpret (fake AI)', () => {
       });
       expect(Number(response.headers['retry-after'])).toBeGreaterThan(0);
       expect(metrics.snapshot().calls).toBe(callsBefore);
+    });
+  });
+
+  describe('quotas per client address', () => {
+    it('shares 20 a day between all the accounts on one address', async () => {
+      const ip = '203.0.113.50';
+      const [first, second] = [from(loginAs(t, 'member'), ip), from(loginAs(t, 'member'), ip)];
+      for (let i = 0; i < 20; i++) {
+        // Three a minute stays within the minute quotas; the day quota still adds up.
+        now += 21_000;
+        await ask(i % 2 === 0 ? first : second, `films from ${1900 + i}`).expect(200);
+      }
+
+      now += 60_000;
+      const refused = await ask(from(loginAs(t, 'member'), ip), 'films from 1999').expect(429);
+
+      expect(refused.headers['content-type']).toMatch(/^application\/problem\+json/);
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(20 * 60 * 60);
+      expect(refused.body).toMatchObject({ status: 429, title: 'Too Many Requests' });
+      // Each account has used only half of its own quota: elsewhere, it may still ask.
+      await ask(from(first, '203.0.113.51'), 'films from 1999').expect(200);
+    });
+
+    it('shares the minute quota between the accounts on one address', async () => {
+      const ip = '203.0.113.52';
+      for (const query of ['dramas', 'comedies', 'westerns']) {
+        await ask(from(loginAs(t, 'member'), ip), query).expect(200);
+      }
+
+      const refused = await ask(from(loginAs(t, 'member'), ip), 'thrillers').expect(429);
+      expect(refused.headers['retry-after']).toBe('60');
+    });
+
+    it('groups IPv6 clients by their /64 network', async () => {
+      for (const host of ['a', 'b', 'c']) {
+        await ask(from(loginAs(t, 'member'), `2001:db8:1:2::${host}`), `${host} dramas`).expect(
+          200,
+        );
+      }
+
+      await ask(from(loginAs(t, 'member'), '2001:db8:1:2::d'), 'd dramas').expect(429);
+      await ask(from(loginAs(t, 'member'), '2001:db8:1:3::d'), 'd dramas').expect(200);
+    });
+
+    it('still limits a regular account across addresses', async () => {
+      const member = loginAs(t, 'member');
+      for (const [index, query] of ['dramas', 'comedies', 'westerns'].entries()) {
+        await ask(from(member, `198.51.100.${30 + index}`), query).expect(200);
+      }
+
+      await ask(from(member, '198.51.100.33'), 'thrillers').expect(429);
+    });
+
+    it('gives each address its own quota on a shared demo account', async () => {
+      const demo = createUser(t.db, { role: 'member', isDemo: true });
+      for (const query of ['dramas', 'comedies', 'westerns']) {
+        await ask(from(loginAs(t, demo), '198.51.100.40'), query).expect(200);
+      }
+      await ask(from(loginAs(t, demo), '198.51.100.40'), 'thrillers').expect(429);
+
+      // Another visitor signed in to the same account, from elsewhere, is not locked out.
+      const response = await ask(from(loginAs(t, demo), '198.51.100.41'), 'thrillers').expect(200);
+      expect(response.body.source).toBe('ai');
+    });
+
+    it('refunds both the account and the address when the AI fails', async () => {
+      const member = loginAs(t, 'member');
+      for (const token of ['#timeout', '#unavailable', '#invalid']) {
+        await ask(from(member, '198.51.100.50'), `dramas ${token}`).expect(200);
+      }
+
+      // Neither quota kept the three fallbacks.
+      const sameAddress = await ask(from(loginAs(t, 'member'), '198.51.100.50'), 'dramas');
+      expect(sameAddress.body.source).toBe('ai');
+      const sameAccount = await ask(from(member, '198.51.100.51'), 'comedies');
+      expect(sameAccount.body.source).toBe('ai');
     });
   });
 
