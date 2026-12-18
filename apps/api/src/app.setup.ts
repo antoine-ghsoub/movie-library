@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
-import type { Express } from 'express';
+import type { Express, NextFunction, Request, Response } from 'express';
 import type { Logger } from 'pino';
 import { SESSION_SECURITY } from './common/auth/access.decorators.js';
 import { ProblemDetailsFilter } from './common/http/problem-details.filter.js';
@@ -12,6 +12,7 @@ import { APP_CONFIG, type AppConfig } from './config/app-config.js';
 import { createBodyParsers } from './platform/body-parsers.js';
 import { applyServerTimeouts } from './platform/http-server.js';
 import { createHttpLogger, ROOT_LOGGER } from './platform/logging.js';
+import { API_PATH } from './platform/paths.js';
 import { createSecurityHeaders } from './platform/security-headers.js';
 import { createStaticSite, findSpaRoot } from './platform/static-site.js';
 
@@ -39,6 +40,9 @@ export function configureApp(app: INestApplication): void {
   // First, so that every log line and error response can carry the request ID.
   app.use(requestIdMiddleware);
   app.use(createSecurityHeaders(config));
+  // API answers depend on the session and change with every write: no browser or proxy cache may
+  // keep them. Set before routing, so that error answers (401, 404, 429...) carry it too.
+  app.use(API_PATH, noStore);
   const spaRoot = findSpaRoot(config.webDist);
   if (spaRoot !== null) {
     app.use(createStaticSite(spaRoot));
@@ -52,6 +56,11 @@ export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(createValidationPipe());
   app.useGlobalFilters(new ProblemDetailsFilter());
   setupSwaggerUi(app, createOpenApiDocument(app));
+}
+
+function noStore(_request: Request, response: Response, next: NextFunction): void {
+  response.setHeader('Cache-Control', 'no-store');
+  next();
 }
 
 /** Builds the OpenAPI document from the controllers and DTOs registered in the app. */
