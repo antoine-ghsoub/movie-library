@@ -11,7 +11,8 @@
     "start": "node --enable-source-maps dist/main.js",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "openapi": "pnpm run build && node dist/openapi.js ../../packages/api-client/openapi.json"
+    "openapi": "pnpm run build && node dist/openapi.js ../../packages/api-client/openapi.json",
+    "db:generate": "drizzle-kit generate && prettier --write migrations/meta"
   },
   "dependencies": {
     "@nestjs/common": "12.7.3",
