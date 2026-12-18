@@ -9,7 +9,7 @@ import { api, unwrap } from '@/api/client';
 import { describeApiError } from '@/api/problem';
 import { queryKeys } from '@/api/queries';
 import type { ModerationReview, ReviewStatus } from '@/api/types';
-import { mapPagedItems, removePagedItem, type PagedData } from '@/features/engagement';
+import { mapPagedItems, removePagedItem, type PagedData } from '@/features/engagement/light';
 import { showToast } from '@/lib/toast';
 
 /** The queue's status filter, kept in the URL as `?status=`; "all" is the absent parameter. */

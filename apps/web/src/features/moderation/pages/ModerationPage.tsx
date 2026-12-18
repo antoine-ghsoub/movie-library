@@ -7,7 +7,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { LoadingRegion, SkeletonText } from '@/components/feedback/LoadingRegion';
 import { PageHeading } from '@/components/layout/PageHeading';
 import { Button } from '@/components/ui/button';
-import { pagedItems, pagedTotal, useFocusAfterRemoval } from '@/features/engagement';
+import { pagedItems, pagedTotal, useFocusAfterRemoval } from '@/features/engagement/light';
 import { usePageTitle } from '@/lib/page-title';
 import { cn } from '@/lib/utils';
 import { QueueItem } from '../components/QueueItem';

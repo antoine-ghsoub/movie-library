@@ -5,7 +5,7 @@ import type { ModerationReview } from '@/api/types';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AuthorScore, HiddenBadge, ReviewDates, ReviewText } from '@/features/engagement';
+import { AuthorScore, HiddenBadge, ReviewDates, ReviewText } from '@/features/engagement/light';
 import { excerpt } from '../excerpt';
 import { useQueueModeration } from '../queue';
 
