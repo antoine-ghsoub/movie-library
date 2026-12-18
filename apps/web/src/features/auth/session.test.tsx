@@ -9,7 +9,7 @@ import { RootLayout } from '@/app/RootLayout';
 import { createRoutes } from '@/app/router';
 import { PosterImage } from '@/components/media/PosterImage';
 import { Toaster } from '@/components/ui/sonner';
-import { testMeta, testUsers } from '@/test/fixtures';
+import { makePage, testMeta, testUsers } from '@/test/fixtures';
 import { mockApi, problem } from '@/test/msw';
 import { createTestQueryClient, renderApp } from '@/test/render';
 import { server } from '@/test/server';
@@ -105,10 +105,12 @@ describe('signing out', () => {
 
 describe('an expired session', () => {
   it('turns the app anonymous and asks for a sign-in on protected pages', async () => {
-    server.use(mockApi.get('/api/v1/me/watchlist', () => problem(401)));
+    // The page loads the watchlist itself; only the request below finds the session expired.
+    server.use(mockApi.get('/api/v1/me/watchlist', () => makePage([])));
     const { router, queryClient } = renderApp({ route: '/watchlist', user: testUsers.member });
-    await screen.findByRole('heading', { level: 1, name: 'Your watchlist' });
+    await screen.findByRole('heading', { level: 2, name: 'Your watchlist is empty' });
     queryClient.setQueryData(['watchlist', 'probe'], 'private data');
+    server.use(mockApi.get('/api/v1/me/watchlist', () => problem(401)));
 
     await act(async () => {
       await unwrap(api.GET('/api/v1/me/watchlist')).catch(() => undefined);
