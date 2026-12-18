@@ -556,6 +556,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Liveness: the process is up. Does not touch the database. */
         get: operations["getHealth"];
         put?: never;
         post?: never;
@@ -572,6 +573,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Readiness: the database answers and the seed has been applied. While that is not the case the same body comes back with `status: "starting"` and HTTP 503. */
         get: operations["getReadiness"];
         put?: never;
         post?: never;
@@ -942,6 +944,11 @@ export interface components {
         GenreSlug: "action" | "adventure" | "animation" | "comedy" | "crime" | "documentary" | "drama" | "family" | "fantasy" | "history" | "horror" | "music" | "mystery" | "romance" | "science-fiction" | "thriller" | "war" | "western";
         HealthResponse: {
             /**
+             * @description When the image was built (BUILD_TIME), or null when not set.
+             * @example 2026-12-18T12:00:00Z
+             */
+            builtAt: string | null;
+            /**
              * @description Git commit the build came from (GIT_SHA).
              * @example unknown
              */
@@ -951,6 +958,11 @@ export interface components {
              * @enum {string}
              */
             status: "ok";
+            /**
+             * @description Seconds since the process started.
+             * @example 3600
+             */
+            uptimeS: number;
             /**
              * @description Application version (APP_VERSION).
              * @example 1.0.0
@@ -1348,10 +1360,33 @@ export interface components {
         };
         ReadyResponse: {
             /**
+             * @description AI search: the real endpoint, the fake adapter, or switched off in production.
+             * @enum {string}
+             */
+            ai: "live" | "fake" | "disabled";
+            /**
+             * @description Whether the database answered `SELECT 1`.
+             * @enum {string}
+             */
+            db: "ok" | "error";
+            /**
+             * @description Git commit the build came from (GIT_SHA).
+             * @example unknown
+             */
+            gitSha: string;
+            /** @description Whether the seed snapshot has been applied to the database. */
+            seeded: boolean;
+            /**
+             * @description `ready` (HTTP 200) or `starting` (HTTP 503).
              * @example ready
              * @enum {string}
              */
-            status: "ready";
+            status: "ready" | "starting";
+            /**
+             * @description Application version (APP_VERSION).
+             * @example 1.0.0
+             */
+            version: string;
         };
         RegisterDto: {
             /** @example Ada */

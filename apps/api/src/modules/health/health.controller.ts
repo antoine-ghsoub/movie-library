@@ -1,9 +1,10 @@
-import { Controller, Get, Inject } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, HttpStatus, Res } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import type { Response } from 'express';
 import { Public } from '../../common/auth/access.decorators.js';
-import { APP_CONFIG, type AppConfig } from '../../config/app-config.js';
 import { HealthResponse, ReadyResponse } from './health.dto.js';
+import { HealthService } from './health.service.js';
 
 /** Liveness and readiness probes. Served outside the /api/v1 prefix (see app.setup.ts). */
 @ApiTags('health')
@@ -12,18 +13,29 @@ import { HealthResponse, ReadyResponse } from './health.dto.js';
 // Probes run every few seconds from the container runtime; they must never be rate limited.
 @SkipThrottle()
 export class HealthController {
-  constructor(@Inject(APP_CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly health: HealthService) {}
 
   @Get('health')
+  @ApiOperation({ description: 'Liveness: the process is up. Does not touch the database.' })
   @ApiOkResponse({ type: HealthResponse })
   getHealth(): HealthResponse {
-    return { status: 'ok', version: this.config.version, gitSha: this.config.gitSha };
+    return this.health.liveness();
   }
 
-  // Placeholder: readiness checks (database, seed, AI mode) are added by the modules that own them.
+  // The 503 carries the same JSON body. It is described in prose rather than as a response:
+  // the contract documents every 4xx/5xx as problem+json, and this one is not an error.
   @Get('ready')
+  @ApiOperation({
+    description:
+      'Readiness: the database answers and the seed has been applied. While that is not the ' +
+      'case the same body comes back with `status: "starting"` and HTTP 503.',
+  })
   @ApiOkResponse({ type: ReadyResponse })
-  getReadiness(): ReadyResponse {
-    return { status: 'ready' };
+  getReadiness(@Res({ passthrough: true }) response: Response): ReadyResponse {
+    const readiness = this.health.readiness();
+    if (readiness.status !== 'ready') {
+      response.status(HttpStatus.SERVICE_UNAVAILABLE);
+    }
+    return readiness;
   }
 }

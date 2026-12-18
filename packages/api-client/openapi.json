@@ -883,6 +883,12 @@
       },
       "HealthResponse": {
         "properties": {
+          "builtAt": {
+            "description": "When the image was built (BUILD_TIME), or null when not set.",
+            "example": "2026-12-18T12:00:00Z",
+            "nullable": true,
+            "type": "string"
+          },
           "gitSha": {
             "description": "Git commit the build came from (GIT_SHA).",
             "example": "unknown",
@@ -895,6 +901,11 @@
             "example": "ok",
             "type": "string"
           },
+          "uptimeS": {
+            "description": "Seconds since the process started.",
+            "example": 3600,
+            "type": "integer"
+          },
           "version": {
             "description": "Application version (APP_VERSION).",
             "example": "1.0.0",
@@ -904,7 +915,9 @@
         "required": [
           "status",
           "version",
-          "gitSha"
+          "gitSha",
+          "builtAt",
+          "uptimeS"
         ],
         "type": "object"
       },
@@ -1749,16 +1762,54 @@
       },
       "ReadyResponse": {
         "properties": {
-          "status": {
+          "ai": {
+            "description": "AI search: the real endpoint, the fake adapter, or switched off in production.",
             "enum": [
-              "ready"
+              "live",
+              "fake",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "db": {
+            "description": "Whether the database answered `SELECT 1`.",
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          },
+          "gitSha": {
+            "description": "Git commit the build came from (GIT_SHA).",
+            "example": "unknown",
+            "type": "string"
+          },
+          "seeded": {
+            "description": "Whether the seed snapshot has been applied to the database.",
+            "type": "boolean"
+          },
+          "status": {
+            "description": "`ready` (HTTP 200) or `starting` (HTTP 503).",
+            "enum": [
+              "ready",
+              "starting"
             ],
             "example": "ready",
+            "type": "string"
+          },
+          "version": {
+            "description": "Application version (APP_VERSION).",
+            "example": "1.0.0",
             "type": "string"
           }
         },
         "required": [
-          "status"
+          "status",
+          "db",
+          "seeded",
+          "ai",
+          "version",
+          "gitSha"
         ],
         "type": "object"
       },
@@ -4780,6 +4831,7 @@
     },
     "/health": {
       "get": {
+        "description": "Liveness: the process is up. Does not touch the database.",
         "operationId": "getHealth",
         "parameters": [],
         "responses": {
@@ -4794,6 +4846,7 @@
             "description": ""
           }
         },
+        "summary": "",
         "tags": [
           "health"
         ],
@@ -4802,6 +4855,7 @@
     },
     "/ready": {
       "get": {
+        "description": "Readiness: the database answers and the seed has been applied. While that is not the case the same body comes back with `status: \"starting\"` and HTTP 503.",
         "operationId": "getReadiness",
         "parameters": [],
         "responses": {
@@ -4816,6 +4870,7 @@
             "description": ""
           }
         },
+        "summary": "",
         "tags": [
           "health"
         ],
