@@ -46,6 +46,14 @@ services:
       options:
         max-size: 10m
         max-file: '3'
+    # The admin password. Without ADMIN_PASSWORD in your shell, the admin account gets a known
+    # local review password and the login page offers it as a one-click demo login
+    # (ADMIN_PASSWORD_PUBLIC=true). With a password of your own, it is never shown: the flag
+    # then defaults to false. An explicit ADMIN_PASSWORD_PUBLIC wins in both cases.
+    # Compose interpolation cannot say "true when a variable is unset", so the default is read
+    # from one of two env files, chosen by whether ADMIN_PASSWORD is set. The real server uses
+    # scripts/run-command.sh, which never sets ADMIN_PASSWORD_PUBLIC.
+    env_file: ./scripts/compose-env/admin-${ADMIN_PASSWORD:+own-}password.env
     environment:
       # Passed through from your shell when set, left unset otherwise (the app then falls back
       # to its defaults, for example the built-in fake AI adapter when AI_API_URL is unset).
@@ -53,12 +61,7 @@ services:
       AI_API_KEY:
       REGISTRATION_ENABLED:
       POSTERS:
-      # For local review only: a known admin password, shown on the login page as a one-click
-      # demo login (ADMIN_PASSWORD_PUBLIC). The real server sets its own ADMIN_PASSWORD and never
-      # sets ADMIN_PASSWORD_PUBLIC. If you pass a password of your own here, also pass
-      # ADMIN_PASSWORD_PUBLIC=false, or the app will show it on the login page.
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-local-demo-admin-1}
-      ADMIN_PASSWORD_PUBLIC: ${ADMIN_PASSWORD_PUBLIC:-true}
 
 volumes:
   movielib-data:

@@ -34,6 +34,8 @@ jobs:
       - run: shellcheck scripts/*.sh .github/scripts/*.sh
       - name: Third-party actions pinned to commit SHAs
         run: .github/scripts/check-action-pins.sh
+      - name: compose.yaml publishes only the local demo admin password
+        run: .github/scripts/check-compose-admin.sh
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm check:api
