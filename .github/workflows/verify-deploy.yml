@@ -1,0 +1,117 @@
+name: Verify deployment
+
+# Run by hand after a deployment (Actions > Verify deployment > Run workflow): runs the smoke test
+# (scripts/smoke.sh) against the deployed server from a GitHub runner, over the public internet,
+# as a visitor would reach it, and checks that it serves the expected commit.
+#
+# The server's address is not in the repository: it comes from the base_url input, or from the
+# repository variable DEPLOY_URL (Settings > Secrets and variables > Actions > Variables), e.g.
+# http://<server address>:4100. The smoke test signs in with the public demo accounts and leaves
+# no data behind (its test film is deleted again). The admin checks run only if the repository
+# has an ADMIN_PASSWORD secret; nothing else is needed.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Base URL of the deployment (empty = the DEPLOY_URL repository variable)
+        required: false
+        default: ''
+      expected_sha:
+        description: Git commit the server must report in /health (empty = do not check)
+        required: false
+        default: ''
+
+# One verification at a time; a second one waits instead of cancelling the first.
+concurrency:
+  group: verify-deploy
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # Inputs reach the scripts as environment variables, never pasted into the script text.
+      - name: Target
+        id: target
+        env:
+          INPUT_URL: ${{ inputs.base_url }}
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          url=${INPUT_URL:-$DEPLOY_URL}
+          url=${url%/}
+          if [ -z "$url" ]; then
+            echo "::error title=No deployment URL::Pass base_url, or set the repository variable DEPLOY_URL."
+            exit 1
+          fi
+          if ! printf '%s' "$url" | grep -Eqx 'https?://[^/[:space:]]+'; then
+            echo "::error title=Invalid deployment URL::Expected http(s)://host[:port] without a path."
+            exit 1
+          fi
+          if [ -n "$EXPECTED_SHA" ] && ! printf '%s' "$EXPECTED_SHA" | grep -Eqx '[0-9a-f]{7,40}'; then
+            echo "::error title=Invalid expected_sha::Expected a git commit SHA."
+            exit 1
+          fi
+          echo "url=$url" >>"$GITHUB_OUTPUT"
+
+      - name: Deployed commit
+        id: health
+        env:
+          BASE_URL: ${{ steps.target.outputs.url }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          health=$(curl --silent --show-error --fail --max-time 10 "$BASE_URL/health")
+          git_sha=$(printf '%s' "$health" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).gitSha')
+          version=$(printf '%s' "$health" | node -p 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "git_sha=$git_sha" >>"$GITHUB_OUTPUT"
+          echo "Deployed: version $version, commit $git_sha"
+          # A short expected SHA matches the start of the full one.
+          if [ -n "$EXPECTED_SHA" ] && [ "${git_sha#"$EXPECTED_SHA"}" = "$git_sha" ]; then
+            echo "::error title=Wrong commit deployed::/health reports $git_sha, expected $EXPECTED_SHA."
+            exit 1
+          fi
+
+      - name: Smoke test
+        env:
+          BASE_URL: ${{ steps.target.outputs.url }}
+          # Empty when the repository has no such secret: the smoke test then skips the admin checks.
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+        run: |
+          set -o pipefail
+          scripts/smoke.sh "$BASE_URL" | tee "$RUNNER_TEMP/smoke.txt"
+
+      - name: Job summary
+        if: always()
+        env:
+          BASE_URL: ${{ steps.target.outputs.url }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          VERSION: ${{ steps.health.outputs.version }}
+          GIT_SHA: ${{ steps.health.outputs.git_sha }}
+        run: |
+          {
+            echo '## Deployment verification'
+            echo
+            echo "- Target: \`${BASE_URL:-none}\`"
+            echo "- Deployed: version \`${VERSION:-unknown}\`, commit \`${GIT_SHA:-unknown}\`"
+            echo "- Expected commit: \`${EXPECTED_SHA:-not checked}\`"
+            if [ -f "$RUNNER_TEMP/smoke.txt" ]; then
+              echo "- Smoke test: $(tail -n 1 "$RUNNER_TEMP/smoke.txt")"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/smoke.txt"
+              echo '```'
+            fi
+          } >>"$GITHUB_STEP_SUMMARY"
