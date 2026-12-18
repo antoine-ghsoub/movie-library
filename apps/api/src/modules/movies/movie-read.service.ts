@@ -9,6 +9,7 @@ import {
   type MovieRecord,
   type PersonRef,
 } from './movies.repository.js';
+import { roundRatingAvg } from '../ratings/rating-aggregate.js';
 
 /** What a card needs besides the movie row, loaded for a whole page at once. */
 interface CardData {
@@ -92,7 +93,8 @@ export class MovieReadService {
       posterUrl: this.config.posters === 'generated' ? null : row.posterUrl,
       genres: data.genres.get(row.id) ?? [],
       directors: data.directors.get(row.id) ?? [],
-      ratingAvg: row.ratingAvg,
+      // The stored mean keeps full precision for sorting and filtering; responses show one decimal.
+      ratingAvg: roundRatingAvg(row.ratingAvg),
       ratingCount: row.ratingCount,
       inWatchlist: data.watchlisted ? data.watchlisted.has(row.id) : null,
     };
