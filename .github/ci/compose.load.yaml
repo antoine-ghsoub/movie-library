@@ -1,0 +1,9 @@
+# CI only, layered on compose.yaml by the container job (COMPOSE_FILE in ci.yml); never used on
+# the server. TRUST_PROXY makes the API take the client address from X-Forwarded-For, so the load
+# test (scripts/load.mjs) can act as many clients that are each rate limited on their own,
+# instead of one address that hits the per-client limit within seconds. Every limit and
+# hardening setting of compose.yaml stays as it is.
+services:
+  movielib:
+    environment:
+      TRUST_PROXY: 'true'
