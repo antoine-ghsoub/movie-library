@@ -1,7 +1,8 @@
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { MovieFiltersDto } from '../../movies/dto/movie-filters.dto.js';
+import { MovieFiltersDto, MovieListQueryDto } from '../../movies/dto/movie-filters.dto.js';
+import { planMovieList } from '../../movies/movie-list-plan.js';
 import { normaliseAiOutput, type NormaliseContext } from './normalise-ai-output.js';
 import { EMPTY_AI_OUTPUT, type AiOutput } from './prompt.js';
 
@@ -223,6 +224,18 @@ describe('normaliseAiOutput', () => {
     ])('sort %j -> %j', (values, expected) => {
       expect(filtersOf(values)).toEqual(expected);
     });
+
+    it.each(['!!!', '  *** ', '"()"'])(
+      'drops keywords %j with nothing searchable, and the relevance sort with them',
+      (keywords) => {
+        const filters = filtersOf({ keywords, sort: 'relevance', genres: ['drama'] });
+
+        expect(filters).toEqual({ genre: ['drama'] });
+        const dto = plainToInstance(MovieListQueryDto, filters);
+        expect(validateSync(dto, { whitelist: true, forbidNonWhitelisted: true })).toEqual([]);
+        expect(planMovieList(dto)).toMatchObject({ sort: 'popular', filters: { match: null } });
+      },
+    );
   });
 
   describe('explanation', () => {

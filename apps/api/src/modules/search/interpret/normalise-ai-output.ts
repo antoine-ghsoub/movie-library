@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { GENRES, MIN_MOVIE_YEAR, type GenreSlug } from '../../../common/domain.js';
+import { toFtsQuery } from '../../../common/search/fts-query.js';
 import {
   MAX_FILTER_RUNTIME,
   MIN_FILTER_RUNTIME,
@@ -124,7 +125,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  *   order; rating clamped to 1..10; a language kept only if the catalog has it;
  * - each name in `people` is looked up: the first that matches exactly one person becomes the
  *   `person` filter, the other names are added to the keywords (full-text search covers credits);
- * - keywords cut to the length of `q`; `relevance` sort dropped without keywords;
+ * - keywords cut to the length of `q`; keywords with nothing searchable in them (toFtsQuery, as
+ *   `GET /movies` decides it) dropped, and with them a `relevance` sort;
  * - the explanation made one plain line of at most 200 characters (described from the filters
  *   when the model gave none).
  *
@@ -168,8 +170,10 @@ export function normaliseAiOutput(
     toSingleLine([output.keywords, ...otherNames].join(' ')),
     MAX_KEYWORDS_LENGTH,
   );
+  // The same test as GET /movies: text with nothing searchable in it ("!!!") is no search.
+  const hasKeywords = toFtsQuery(keywords) !== null;
   const filters = withoutUndefined<MovieFiltersDto>({
-    q: keywords === '' ? undefined : keywords,
+    q: hasKeywords ? keywords : undefined,
     genre: toGenres(output.genres),
     yearFrom,
     yearTo,
@@ -178,7 +182,7 @@ export function normaliseAiOutput(
     minRating: toMinRating(output.minRating),
     language: toLanguage(output.language, context.languages),
     person: person?.id,
-    sort: toSort(output.sort, keywords !== ''),
+    sort: toSort(output.sort, hasKeywords),
   });
 
   const explanation = truncate(toSingleLine(output.explanation), MAX_EXPLANATION_LENGTH, true);
