@@ -58,7 +58,8 @@ export function planMovieList(query: MovieListQueryDto): MovieListPlan {
       yearTo: query.yearTo,
       runtimeMin: query.runtimeMin,
       runtimeMax: query.runtimeMax,
-      minRating: query.minRating,
+      // Every movie is rated at least 0 (unrated ones count as 0), so 0 is no constraint at all.
+      minRating: query.minRating === 0 ? undefined : query.minRating,
       language: query.language,
       personId: query.person,
     },

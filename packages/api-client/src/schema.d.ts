@@ -1177,7 +1177,7 @@ export interface components {
              */
             language?: string;
             /**
-             * @description Minimum average rating, 0 to 10. Unrated movies have 0.
+             * @description Minimum average rating, 0 to 10, compared with the one-decimal `ratingAvg` the responses show. Any value above 0 leaves out unrated movies; 0 is no constraint.
              * @example 7
              */
             minRating?: number;
@@ -2523,7 +2523,7 @@ export interface operations {
                 runtimeMin?: number;
                 /** @description Minutes. */
                 runtimeMax?: number;
-                /** @description Minimum average rating, 0 to 10. Unrated movies have 0. */
+                /** @description Minimum average rating, 0 to 10, compared with the one-decimal `ratingAvg` the responses show. Any value above 0 leaves out unrated movies; 0 is no constraint. */
                 minRating?: number;
                 /** @description Original language, one of the values listed by `GET /catalog/facets`. */
                 language?: string;

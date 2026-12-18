@@ -174,13 +174,17 @@ describe('GET /movies filters', () => {
       expect(await titlesOf({ minRating: 9.5 })).toEqual(['The Godfather']);
     });
 
-    it('leaves out unrated movies, even at 0', async () => {
-      expect(await titlesOf({ minRating: 0 })).toEqual([
+    it('leaves out unrated movies at any value above 0', async () => {
+      expect(await titlesOf({ minRating: 0.1 })).toEqual([
         'Amélie',
         'Heat',
         'Paths of Glory',
         'The Godfather',
       ]);
+    });
+
+    it('treats 0 as no constraint, so unrated movies stay', async () => {
+      expect(await titlesOf({ minRating: 0 })).toEqual(await titlesOf({}));
     });
   });
 

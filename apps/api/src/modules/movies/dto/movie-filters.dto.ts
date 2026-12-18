@@ -114,7 +114,9 @@ export class MovieFiltersDto {
   runtimeMax?: number;
 
   @ApiPropertyOptional({
-    description: 'Minimum average rating, 0 to 10. Unrated movies have 0.',
+    description:
+      'Minimum average rating, 0 to 10, compared with the one-decimal `ratingAvg` the responses ' +
+      'show. Any value above 0 leaves out unrated movies; 0 is no constraint.',
     minimum: 0,
     maximum: 10,
     example: 7,

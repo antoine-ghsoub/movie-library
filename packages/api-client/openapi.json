@@ -1352,7 +1352,7 @@
             "type": "string"
           },
           "minRating": {
-            "description": "Minimum average rating, 0 to 10. Unrated movies have 0.",
+            "description": "Minimum average rating, 0 to 10, compared with the one-decimal `ratingAvg` the responses show. Any value above 0 leaves out unrated movies; 0 is no constraint.",
             "example": 7,
             "maximum": 10,
             "minimum": 0,
@@ -3689,7 +3689,7 @@
             }
           },
           {
-            "description": "Minimum average rating, 0 to 10. Unrated movies have 0.",
+            "description": "Minimum average rating, 0 to 10, compared with the one-decimal `ratingAvg` the responses show. Any value above 0 leaves out unrated movies; 0 is no constraint.",
             "in": "query",
             "name": "minRating",
             "required": false,
