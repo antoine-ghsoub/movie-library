@@ -18,7 +18,7 @@
 # 2026-12-18). The digest is what Docker uses; the tag is there for humans and for Dependabot,
 # which proposes tag and digest updates together. Debian (glibc) rather than Alpine (musl),
 # because the prebuilt native modules we load are tested most on glibc.
-FROM node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 
 
 # --- Build tooling: pnpm through corepack ---------------------------------------------------
